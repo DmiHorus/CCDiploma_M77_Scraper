@@ -79,7 +79,8 @@ def test_job_and_workspace_pages(tmp_path: Path) -> None:
                 },
             )
             job_id = created.json()["job_id"]
-            progress = client.get(f"/jobs/{job_id}")
+            # ?progress=1 pins the processing page even if the job already finished.
+            progress = client.get(f"/jobs/{job_id}", params={"progress": "1"})
             assert progress.status_code == 200
             assert "Назад" in progress.text
             assert "data-job-progress" in progress.text

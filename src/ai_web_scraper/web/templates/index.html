@@ -46,7 +46,7 @@
     </div>
     {% endif %}
 
-    <p id="form-error" hidden class="rounded-lg border border-[var(--fail)]/40 bg-[var(--fail-soft)] px-3.5 py-2.5 text-sm text-[var(--fail)]">
+    <p id="form-error" role="alert" hidden class="rounded-lg border border-[var(--fail)]/40 bg-[var(--fail-soft)] px-3.5 py-2.5 text-sm text-[var(--fail)]">
       <span class="inline-flex items-center gap-2">
         <svg style="width:16px;height:16px" class="shrink-0" viewBox="0 0 24 24"><use href="#i-warn"/></svg>
         <span class="error-text"></span>
@@ -76,7 +76,7 @@
         <label class="field flex flex-col gap-1.5 text-sm">
           <span class="text-[var(--text-muted)]">Пароль</span>
           <input name="password" id="site-password" type="password" autocomplete="current-password"
-            value="{{ site_password or '' }}"
+            placeholder="{% if has_saved_password %}сохранён в .env — оставьте пустым{% else %}пароль от сайта{% endif %}"
             class="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent transition">
         </label>
       </div>

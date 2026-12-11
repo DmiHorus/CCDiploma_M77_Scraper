@@ -23,6 +23,14 @@
     </div>
 
     <div class="job-progress-meta min-w-0">
+      {% if page_summary and page_summary.total > 1 %}
+      <p class="text-sm font-semibold text-[var(--text)]" data-page-counter>
+        Страница {{ page_summary.current }} из {{ page_summary.total }}{% if page_summary.eta %} <span class="font-normal text-[var(--text-muted)]">· осталось примерно {{ page_summary.eta }}</span>{% endif %}
+      </p>
+      {% endif %}
+      {% if job.status.value == 'PENDING' %}
+      <p class="text-sm text-[var(--warn)]" data-queued-note>{% if queued_behind %}В очереди: сейчас выполняется другая задача — эта начнётся сразу после неё.{% else %}Запуск задачи…{% endif %}</p>
+      {% endif %}
       <p class="text-xs text-[var(--text-faint)]">Текущий адрес</p>
       <p class="job-ellipsis text-sm font-mono text-[var(--text-muted)]" title="{{ job.current_url or '' }}">{{ job.current_url or "—" }}</p>
       <p class="job-ellipsis text-xs text-[var(--text-faint)]" title="{% if media %}Изображения {{ media }}{% else %}{{ activity }}{% endif %}">{% if media %}Изображения {{ media }}{% elif activity %}{{ activity }}{% else %}&nbsp;{% endif %}</p>
@@ -54,20 +62,36 @@
     </div>
   </div>
 
-  {% if job.status.value == 'INTERRUPTED' %}
-  <div class="rounded-2xl border border-[var(--warn)]/40 bg-[var(--warn-soft)] p-5 sm:p-6">
+  {% if job.status.value in ['INTERRUPTED', 'FAILED', 'CANCELLED'] %}
+  {% set total_pages = job.urls|length %}
+  <div class="rounded-2xl border border-[var(--warn)]/40 bg-[var(--warn-soft)] p-5 sm:p-6" data-stopped-summary>
     <p class="flex items-center gap-2 text-sm font-semibold text-[var(--warn)] mb-1">
       <svg style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#i-warn"/></svg>
-      Обработка прервалась
+      {% if job.status.value == 'INTERRUPTED' %}Обработка прервалась{% elif job.status.value == 'CANCELLED' %}Обработка отменена{% else %}Обработка остановилась с ошибкой{% endif %}
     </p>
     <p class="text-sm text-[var(--text-muted)] mb-4">
-      Сохранено {{ completed_count|default(0) }} из {{ job.urls|length }} стр. Продолжение пойдёт с первой незавершённой страницы.
+      Готово {{ completed_count|default(0) }} из {{ total_pages }} стр.{% if error_count|default(0) %} · ошибок: {{ error_count }}{% endif %}
+      {% if remaining_count|default(0) and job.status.value != 'CANCELLED' %}Продолжение пойдёт с первой незавершённой страницы.{% endif %}
     </p>
-    <form id="resume-form" method="post" action="/api/jobs/{{ job.id }}/resume">
-      <button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[var(--accent)] to-[var(--cyan)] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_4px_20px_-4px_var(--accent-glow)] hover:brightness-110 active:brightness-95 transition">
-        Продолжить{% if remaining_count is defined %} (осталось {{ remaining_count }}){% endif %}
-      </button>
-    </form>
+    <div class="flex flex-wrap items-center gap-2">
+      {% if job.status.value in ['INTERRUPTED', 'FAILED'] and remaining_count|default(0) %}
+      <form id="resume-form" method="post" action="/api/jobs/{{ job.id }}/resume">
+        <button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[var(--accent)] to-[var(--cyan)] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_4px_20px_-4px_var(--accent-glow)] hover:brightness-110 active:brightness-95 transition">
+          {% if job.status.value == 'FAILED' %}Повторить оставшиеся{% else %}Продолжить{% endif %} (осталось {{ remaining_count }})
+        </button>
+      </form>
+      {% endif %}
+      {% if completed_count|default(0) %}
+      <a href="/jobs/{{ job.id }}?view=result" data-open-saved class="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm text-[var(--text)] hover:border-[var(--border-strong)] transition-colors">
+        Открыть готовые страницы ({{ completed_count }})
+      </a>
+      {% endif %}
+      {% if job.status.value == 'CANCELLED' %}
+      <a href="/?restore=1" class="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm text-[var(--text-muted)] hover:text-[var(--text)] transition-colors">
+        Изменить и повторить
+      </a>
+      {% endif %}
+    </div>
   </div>
   {% endif %}
 
@@ -89,12 +113,15 @@
         <input name="password" type="password" required autocomplete="current-password"
           class="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent transition">
       </label>
-      <p id="credentials-error" hidden class="text-sm text-[var(--fail)]"></p>
+      <label class="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+        <input type="checkbox" data-toggle-password> Показать пароль
+      </label>
+      <p id="credentials-error" role="alert" hidden class="text-sm text-[var(--fail)]"></p>
       <button type="submit" class="self-start inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[var(--accent)] to-[var(--cyan)] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_4px_20px_-4px_var(--accent-glow)] hover:brightness-110 active:brightness-95 transition">
         Войти и продолжить
       </button>
     </form>
-    <p class="text-xs text-[var(--text-faint)] mt-3">Чтобы остановить задачу, нажмите «Отмена» выше.</p>
+    <p class="text-xs text-[var(--text-faint)] mt-3">Данные сохраняются в локальный файл .env и используются для следующих запусков. Чтобы остановить задачу, нажмите «Отмена» выше.</p>
   </div>
   {% endif %}
 

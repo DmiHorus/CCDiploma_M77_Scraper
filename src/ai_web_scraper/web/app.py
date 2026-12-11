@@ -47,6 +47,16 @@ _STAGE_LABELS_RU = {
 }
 
 
+def format_size(value: int | float) -> str:
+    """Human-readable byte count for the UI (1.5 МБ)."""
+    size = float(max(value or 0, 0))
+    for unit in ("Б", "КБ", "МБ", "ГБ"):
+        if size < 1024 or unit == "ГБ":
+            return f"{int(size)} {unit}" if unit == "Б" else f"{size:.1f} {unit}"
+        size /= 1024
+    return f"{size:.1f} ГБ"
+
+
 def _status_label(value: str) -> str:
     return _STATUS_LABELS_RU.get(value, value)
 
@@ -80,6 +90,7 @@ def create_app(
     app.state.service = service
     app.state.templates = Jinja2Templates(directory=str(PACKAGE_DIR / "templates"))
     app.state.templates.env.filters["tojson"] = _tojson_filter
+    app.state.templates.env.filters["filesize"] = format_size
     app.state.templates.env.globals["status_label"] = _status_label
     app.state.templates.env.globals["stage_label"] = _stage_label
     app.include_router(api_router)

@@ -780,8 +780,18 @@
         }
       }
     };
+    // The credentials form lives inside the re-rendered card. Replacing it
+    // while the user is typing would wipe their input, so hold off then.
+    const isEditingCredentials = () => {
+      const credentials = $("#credentials-form", root);
+      if (!credentials) return false;
+      if (credentials.contains(document.activeElement)) return true;
+      return $$("input", credentials).some((input) => input.type !== "checkbox" && input.value !== "");
+    };
     const refresh = async (fromEvent = false) => {
+      if (isEditingCredentials()) return;
       const html = await fetch(`/jobs/${jobId}/partials/progress`).then((r) => r.text());
+      if (isEditingCredentials()) return;
       root.innerHTML = html;
       const activity = $("[data-job-activity]", root)?.textContent || "";
       if (fromEvent || activity !== lastActivity) {
@@ -817,12 +827,21 @@
         return;
       }
       tickLive();
-      refresh(false);
+      // SSE drives updates; poll only as a fallback when the stream is down
+      // or has been silent for a while.
+      const streamHealthy = source.readyState === EventSource.OPEN;
+      if (!streamHealthy || Date.now() - lastEventAt > 5000) refresh(false);
     }, 1000);
     $("#cancel-form")?.addEventListener("submit", async (event) => {
       event.preventDefault();
       await fetch(`/api/jobs/${jobId}/cancel`, { method: "POST" });
       await refresh();
+    });
+    root.addEventListener("change", (event) => {
+      const toggle = event.target.closest("[data-toggle-password]");
+      if (!toggle) return;
+      const field = $("#credentials-form input[name='password']", root);
+      if (field) field.type = toggle.checked ? "text" : "password";
     });
     root.addEventListener("submit", async (event) => {
       const resumeForm = event.target.closest("#resume-form");
@@ -933,6 +952,21 @@
         }, 1500);
       }
     });
+    // Arrow keys move between the preview / Markdown / source tabs.
+    body.addEventListener("keydown", (event) => {
+      const current = event.target.closest?.("[role='tab']");
+      if (!current || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      const tabs = $$("[role='tab']", body);
+      const index = tabs.indexOf(current);
+      let next = index;
+      if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+      if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+      if (event.key === "Home") next = 0;
+      if (event.key === "End") next = tabs.length - 1;
+      event.preventDefault();
+      tab = tabs[next].dataset.tab;
+      load().then(() => $(`[role='tab'][data-tab='${tab}']`, body)?.focus());
+    });
     body.addEventListener("change", async (event) => {
       if (event.target.matches("[data-asset]")) {
         asset = event.target.value;
@@ -955,20 +989,45 @@
     event.preventDefault();
     const form = event.target;
     const payload = Object.fromEntries(new FormData(form).entries());
-    await fetch("/api/config", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
     const status = $("#settings-status");
+    const text = $("[data-status-text]", status);
+    let ok = false;
+    try {
+      const response = await fetch("/api/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      ok = response.ok;
+    } catch (e) {
+      ok = false;
+    }
+    if (!ok) await reportError("Не удалось сохранить настройки");
+    text.textContent = ok ? "Сохранено" : "Не удалось сохранить настройки";
+    status.classList.toggle("text-[var(--ok)]", ok);
+    status.classList.toggle("text-[var(--fail)]", !ok);
     status.hidden = false;
   });
 
+  const formatSize = (value) => {
+    let size = Math.max(Number(value) || 0, 0);
+    for (const unit of ["Б", "КБ", "МБ", "ГБ"]) {
+      if (size < 1024 || unit === "ГБ") return unit === "Б" ? `${Math.floor(size)} ${unit}` : `${size.toFixed(1)} ${unit}`;
+      size /= 1024;
+    }
+    return `${size.toFixed(1)} ГБ`;
+  };
+
   $("#clear-cache")?.addEventListener("click", async () => {
-    const data = await fetch("/api/cache/clear", { method: "POST" }).then((r) => r.json());
+    if (!window.confirm("Очистить кэш страниц, изображений, OCR и ИИ? Следующий запуск будет медленнее.")) return;
     const status = $("#cache-status");
+    try {
+      const data = await fetch("/api/cache/clear", { method: "POST" }).then((r) => r.json());
+      status.textContent = `Кэш очищен (осталось ${formatSize(data.cache?.bytes ?? 0)})`;
+    } catch (e) {
+      status.textContent = "Не удалось очистить кэш";
+    }
     status.hidden = false;
-    status.textContent = `Кэш очищен (осталось ${data.cache?.bytes ?? 0} байт)`;
   });
 
   const DONE_STATUSES = new Set(["COMPLETED", "COMPLETED_WITH_WARNINGS"]);
@@ -1019,6 +1078,17 @@
     return `/?project=${encodeURIComponent(item.name)}`;
   }
 
+  const STATUS_LABELS = {
+    PENDING: "В очереди",
+    RUNNING: "Выполняется",
+    AWAITING_CREDENTIALS: "Ожидает вход",
+    COMPLETED: "Завершено",
+    COMPLETED_WITH_WARNINGS: "Завершено с предупреждениями",
+    FAILED: "Ошибка",
+    CANCELLED: "Отменено",
+    INTERRUPTED: "Прервано",
+  };
+
   function renderSidebar(projects) {
     const list = $("#project-list");
     if (!list) return;
@@ -1034,9 +1104,10 @@
       const jobId = item.job_id || "";
       return `<li class="shrink-0 lg:shrink">
         <div class="sidebar-project${activeClass}${doneClass}">
-          <a href="${sidebarHref(item)}" data-sidebar-project="${item.name.replace(/"/g, "&quot;")}" data-sidebar-status="${item.status || ""}" data-sidebar-job="${jobId}" class="sidebar-project-link">
+          <a title="${STATUS_LABELS[item.status] || ""}" href="${sidebarHref(item)}" data-sidebar-project="${item.name.replace(/"/g, "&quot;")}" data-sidebar-status="${item.status || ""}" data-sidebar-job="${jobId}" class="sidebar-project-link">
             <span class="status-dot status-${status} sidebar-project-mark"></span>
             <span class="sidebar-project-name truncate"></span>
+            <span class="sr-only">${STATUS_LABELS[item.status] ? "— " + STATUS_LABELS[item.status] : ""}</span>
           </a>
           <button type="button" class="sidebar-project-close" data-close-project="${item.name.replace(/"/g, "&quot;")}" title="Закрыть проект" aria-label="Закрыть проект">
             <svg style="width:12px;height:12px" viewBox="0 0 24 24"><use href="#i-x"/></svg>

@@ -79,7 +79,7 @@
         <span class="font-semibold tracking-tight text-[15px] text-[var(--text)]">Learning Scraper</span>
       </a>
       <nav class="hidden sm:flex items-center gap-1 text-sm">
-        <a href="/" class="px-3 py-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] transition-colors">Название проекта</a>
+        <a href="/" class="px-3 py-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] transition-colors">Новый проект</a>
         <a href="/journal" class="px-3 py-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] transition-colors">Журнал</a>
         <a href="/settings" class="px-3 py-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] transition-colors">Настройки</a>
       </nav>
@@ -128,11 +128,12 @@
           {% set is_active = (active_project or '') == item.name %}
           <li class="shrink-0 lg:shrink">
             <div class="sidebar-project{% if is_active %} is-active{% endif %}{% if item.status == 'COMPLETED' %} is-done{% elif item.status == 'COMPLETED_WITH_WARNINGS' %} is-done-warn{% endif %}">
-              <a href="{% if nav.stage == 'setup' or not item.job_id %}/?project={{ item.name|urlencode }}{% elif done %}/jobs/{{ item.job_id }}{% else %}/jobs/{{ item.job_id }}{% endif %}"
+              <a title="{{ status_label(item.status) }}" href="{% if nav.stage == 'setup' or not item.job_id %}/?project={{ item.name|urlencode }}{% elif done %}/jobs/{{ item.job_id }}{% else %}/jobs/{{ item.job_id }}{% endif %}"
                 data-sidebar-project="{{ item.name }}" data-sidebar-status="{{ item.status }}" data-sidebar-job="{{ item.job_id or '' }}"
                 class="sidebar-project-link">
                 <span class="status-dot status-{{ item.status|lower }} sidebar-project-mark"></span>
                 <span class="sidebar-project-name truncate">{{ item.name }}</span>
+                <span class="sr-only">— {{ status_label(item.status) }}</span>
               </a>
               <button type="button" class="sidebar-project-close" data-close-project="{{ item.name }}" title="Закрыть проект" aria-label="Закрыть проект {{ item.name }}">
                 <svg style="width:12px;height:12px" viewBox="0 0 24 24"><use href="#i-x"/></svg>

@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
 from ai_web_scraper.application.dto import JobStatus, output_root
+from ai_web_scraper.application.resume import INTERRUPT_MESSAGE
 from ai_web_scraper.application.service import stages_for_options
 from ai_web_scraper.web.files import safe_under
 
@@ -27,6 +28,7 @@ _STAGE_ACTIVITY = {
 }
 
 _DONE_STATUSES = {JobStatus.COMPLETED, JobStatus.COMPLETED_WITH_WARNINGS}
+_STOPPED_STATUSES = {JobStatus.FAILED, JobStatus.CANCELLED, JobStatus.INTERRUPTED}
 
 
 def templates(request: Request):
@@ -86,7 +88,7 @@ async def index(request: Request) -> HTMLResponse:
         dependencies=service.dependency_status(),
         project_names=service.recent_project_names(),
         site_username=saved.username if saved else "",
-        site_password=saved.password if saved else "",
+        has_saved_password=bool(saved and saved.password),
         interrupted_jobs=[
             job for job in service.recent_jobs() if job.status == JobStatus.INTERRUPTED
         ],
@@ -129,7 +131,8 @@ async def job_page(job_id: str, request: Request) -> HTMLResponse:
     if job is None:
         raise HTTPException(status_code=404, detail="Задача не найдена")
     force_progress = request.query_params.get("progress") == "1"
-    if job.status in _DONE_STATUSES and not force_progress:
+    show_saved = request.query_params.get("view") == "result" and job.status in _STOPPED_STATUSES
+    if (job.status in _DONE_STATUSES and not force_progress) or show_saved:
         pages = job.pages or service.collect_pages(job)
         selected = pages[0].id if pages else None
         return render(
@@ -138,21 +141,18 @@ async def job_page(job_id: str, request: Request) -> HTMLResponse:
             job=job,
             pages=pages,
             selected=selected,
+            partial_result=show_saved,
+            total_pages=len(job.urls),
             jobs=service.recent_jobs(),
             nav_stage="result",
         )
-    remaining = service.remaining_urls(job)
     return render(
         request,
         "job.html",
         job=job,
         jobs=service.recent_jobs(),
-        stages=stages_for_options(job.options),
-        elapsed=_elapsed(job),
-        remaining_count=len(remaining),
-        completed_count=len(job.urls) - len(remaining),
-        live_activity=live_activity(job),
         nav_stage="process",
+        **progress_context(service, job),
     )
 
 
@@ -161,17 +161,12 @@ async def progress_partial(job_id: str, request: Request) -> HTMLResponse:
     job = request.app.state.service.get_job(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Задача не найдена")
-    remaining = request.app.state.service.remaining_urls(job)
     return render(
         request,
         "partials/progress.html",
         job=job,
-        stages=stages_for_options(job.options),
-        elapsed=_elapsed(job),
-        remaining_count=len(remaining),
-        completed_count=len(job.urls) - len(remaining),
-        live_activity=live_activity(job),
         nav_stage="process",
+        **progress_context(request.app.state.service, job),
     )
 
 
@@ -275,6 +270,52 @@ def live_activity(job) -> str:
         current = min(done + 1, total) if status == JobStatus.RUNNING else min(done, total)
         parts.append(f"страница {current} из {total}")
     return " · ".join(parts) if parts else "Идёт обработка"
+
+
+def format_eta_ru(seconds: float) -> str:
+    """Rough «about N» wording for the time left; whole minutes once past a minute."""
+    total = max(0, int(seconds))
+    if total < 60:
+        return "меньше минуты"
+    minutes = (total + 30) // 60
+    return _plural_ru(minutes, "минута", "минуты", "минут")
+
+
+def page_summary(job) -> dict:
+    """Page counter and a simple time-left estimate for the progress card."""
+    total = len(job.urls or [])
+    extra = job.extra or {}
+    done = extra.get("pages_completed")
+    done = min(int(done), total) if isinstance(done, int) else 0
+    active = job.status in {JobStatus.RUNNING, JobStatus.AWAITING_CREDENTIALS}
+    eta = None
+    if job.status == JobStatus.RUNNING and done >= 1 and done < total and job.started_at:
+        started = job.started_at if job.started_at.tzinfo else job.started_at.replace(tzinfo=UTC)
+        elapsed = (datetime.now(UTC) - started).total_seconds()
+        eta = format_eta_ru(elapsed / done * (total - done))
+    return {
+        "total": total,
+        "done": done,
+        "current": min(done + 1, total) if active else done,
+        "eta": eta,
+    }
+
+
+def progress_context(service, job) -> dict:
+    """Template context shared by the processing page and its live partial."""
+    remaining = service.remaining_urls(job)
+    errors = [item for item in job.errors if item != INTERRUPT_MESSAGE]
+    behind = service.runner.running
+    return {
+        "stages": stages_for_options(job.options),
+        "elapsed": _elapsed(job),
+        "remaining_count": len(remaining),
+        "completed_count": len(job.urls) - len(remaining),
+        "error_count": len(errors),
+        "page_summary": page_summary(job),
+        "queued_behind": job.status == JobStatus.PENDING and behind not in (None, job.id),
+        "live_activity": live_activity(job),
+    }
 
 
 def _elapsed(job) -> str:

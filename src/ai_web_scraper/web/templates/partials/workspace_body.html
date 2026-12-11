@@ -30,11 +30,11 @@
   <section class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 min-w-0" aria-label="Документ">
     <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
       <div class="tabs flex gap-1 rounded-lg bg-[var(--surface-2)] p-1" role="tablist">
-        <button type="button" role="tab" data-tab="preview" aria-selected="{{ 'true' if tab == 'preview' else 'false' }}"
+        <button type="button" role="tab" data-tab="preview" aria-selected="{{ 'true' if tab == 'preview' else 'false' }}" tabindex="{{ 0 if tab == 'preview' else -1 }}"
           class="tab-btn rounded-md px-3 py-1.5 text-sm text-[var(--text-faint)] aria-selected:text-[var(--text)] aria-selected:bg-[var(--surface)] transition-colors">Просмотр</button>
-        <button type="button" role="tab" data-tab="markdown" aria-selected="{{ 'true' if tab == 'markdown' else 'false' }}"
+        <button type="button" role="tab" data-tab="markdown" aria-selected="{{ 'true' if tab == 'markdown' else 'false' }}" tabindex="{{ 0 if tab == 'markdown' else -1 }}"
           class="tab-btn rounded-md px-3 py-1.5 text-sm text-[var(--text-faint)] aria-selected:text-[var(--text)] aria-selected:bg-[var(--surface)] transition-colors">Markdown</button>
-        <button type="button" role="tab" data-tab="source" aria-selected="{{ 'true' if tab == 'source' else 'false' }}"
+        <button type="button" role="tab" data-tab="source" aria-selected="{{ 'true' if tab == 'source' else 'false' }}" tabindex="{{ 0 if tab == 'source' else -1 }}"
           class="tab-btn rounded-md px-3 py-1.5 text-sm text-[var(--text-faint)] aria-selected:text-[var(--text)] aria-selected:bg-[var(--surface)] transition-colors">Исходник</button>
       </div>
       <div class="flex gap-1.5">

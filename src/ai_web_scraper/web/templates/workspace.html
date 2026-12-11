@@ -11,9 +11,9 @@
       <h1 class="text-2xl font-bold tracking-tight">{{ job.title or job.id }}</h1>
       <p class="mt-1 inline-flex items-center gap-1.5 text-sm {% if job.status.value == 'COMPLETED_WITH_WARNINGS' %}text-[var(--warn)]{% else %}text-[var(--ok)]{% endif %}">
         <svg style="width:15px;height:15px" viewBox="0 0 24 24">
-          <use href="{% if job.status.value == 'COMPLETED_WITH_WARNINGS' %}#i-warn{% else %}#i-check-circle{% endif %}"/>
+          <use href="{% if partial_result or job.status.value == 'COMPLETED_WITH_WARNINGS' %}#i-warn{% else %}#i-check-circle{% endif %}"/>
         </svg>
-        {% if job.status.value == 'COMPLETED_WITH_WARNINGS' %}Обработка завершена с предупреждениями{% else %}Обработка завершена{% endif %}
+        {% if partial_result %}Показаны сохранённые страницы{% if total_pages %} ({{ pages|length }} из {{ total_pages }}){% endif %} — обработка не завершена{% elif job.status.value == 'COMPLETED_WITH_WARNINGS' %}Обработка завершена с предупреждениями{% else %}Обработка завершена{% endif %}
       </p>
       {% if job.options.project_name %}
       <p class="mt-3">
