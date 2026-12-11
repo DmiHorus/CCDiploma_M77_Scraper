@@ -1054,7 +1054,28 @@
     writeNotifiedJobs(notified);
   }
 
+  const CHIME_ENABLED_KEY = "scraper-chime-enabled";
+
+  function chimeEnabled() {
+    try {
+      return localStorage.getItem(CHIME_ENABLED_KEY) !== "0";
+    } catch (e) {
+      return true;
+    }
+  }
+
+  const chimeToggle = $("#chime-enabled");
+  if (chimeToggle) {
+    chimeToggle.checked = chimeEnabled();
+    chimeToggle.addEventListener("change", () => {
+      try {
+        localStorage.setItem(CHIME_ENABLED_KEY, chimeToggle.checked ? "1" : "0");
+      } catch (e) {}
+    });
+  }
+
   function playDoneChime() {
+    if (!chimeEnabled()) return;
     try {
       const ctx = new AudioContext();
       const osc = ctx.createOscillator();

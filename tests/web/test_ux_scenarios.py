@@ -159,3 +159,48 @@ def test_navigation_and_a11y_markup(tmp_path: Path) -> None:
         assert 'tabindex="0"' in body and 'tabindex="-1"' in body
     finally:
         service.shutdown()
+
+
+def test_ui_works_offline(tmp_path: Path) -> None:
+    """Phase B: no page pulls CSS, fonts or scripts from another host."""
+    import re
+
+    service = make_service(tmp_path, fake_scrape)
+    app = create_app(config=service.config, service=service)
+    try:
+        job = _job(service, tmp_path, name="Offline")
+        with TestClient(app) as client:
+            pages = [client.get(path).text for path in ("/", "/settings", "/journal", f"/jobs/{job.id}")]
+            for html in pages:
+                external = re.findall(r'(?:src|href)="(https?://[^"]+)"', html)
+                assert external == [], external
+                assert "cdn.tailwindcss.com" not in html
+                assert "fonts.googleapis.com" not in html
+            tailwind = client.get("/static/css/tailwind.css")
+            assert tailwind.status_code == 200 and "text/css" in tailwind.headers["content-type"]
+            assert len(tailwind.text) > 5000
+            fonts_css = client.get("/static/css/fonts.css")
+            assert fonts_css.status_code == 200
+            assert "https://" not in fonts_css.text
+            font_urls = re.findall(r"url\((/static/fonts/[^)]+)\)", fonts_css.text)
+            assert font_urls
+            for url in set(font_urls):
+                response = client.get(url)
+                assert response.status_code == 200, url
+                assert response.content[:4] == b"wOF2"
+            app_css = client.get("/static/css/app.css").text
+            assert "@import" not in app_css and "https://" not in app_css
+    finally:
+        service.shutdown()
+
+
+def test_settings_has_chime_toggle(tmp_path: Path) -> None:
+    service = make_service(tmp_path, fake_scrape)
+    app = create_app(config=service.config, service=service)
+    try:
+        with TestClient(app) as client:
+            html = client.get("/settings").text
+        assert 'id="chime-enabled"' in html
+        assert "Звуковой сигнал" in html
+    finally:
+        service.shutdown()

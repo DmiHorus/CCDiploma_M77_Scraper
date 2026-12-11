@@ -12,33 +12,10 @@
     } catch (e) {}
   })();
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<script src="https://cdn.tailwindcss.com"></script>
-<script>
-  tailwind.config = {
-    theme: {
-      extend: {
-        fontFamily: {
-          sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-          mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
-        },
-        keyframes: {
-          shimmer: { '0%': { backgroundPosition: '-400px 0' }, '100%': { backgroundPosition: '400px 0' } },
-          fadein: { '0%': { opacity: 0, transform: 'translateY(4px)' }, '100%': { opacity: 1, transform: 'translateY(0)' } },
-          pulseGlow: { '0%,100%': { opacity: 0.55 }, '50%': { opacity: 1 } },
-        },
-        animation: {
-          shimmer: 'shimmer 1.6s ease-in-out infinite',
-          fadein: 'fadein .3s ease-out both',
-          pulseglow: 'pulseGlow 2.2s ease-in-out infinite',
-        },
-      },
-    },
-  };
-</script>
+<link rel="stylesheet" href="/static/css/fonts.css?v=local-fonts">
 <link rel="stylesheet" href="/static/css/app.css?v=workspace-nav">
+<!-- Utilities last, like the former Play CDN (it injected its <style> after app.css). Rebuild: tools/tailwind/build.sh -->
+<link rel="stylesheet" href="/static/css/tailwind.css?v=tw-3.4.17">
 </head>
 <body class="min-h-screen bg-[var(--bg)] text-[var(--text)] font-sans antialiased">
 <svg xmlns="http://www.w3.org/2000/svg" class="hidden">
