@@ -25,7 +25,8 @@ def test_main_page_renders(tmp_path: Path) -> None:
             assert "Куда сохранить" not in response.text
             assert "Настройки проекта" in response.text
             assert 'id="project-name-input"' in response.text
-            assert 'id="edit-project-name"' in response.text
+            assert 'id="edit-project-name"' not in response.text  # name is always editable now
+            assert "readonly" not in response.text.split('id="project-name-input"')[1].split(">")[0]
             assert 'id="existing-project-picker"' in response.text
             assert "Форматы вывода" in response.text
             assert 'id="fmt-html"' in response.text
@@ -33,20 +34,26 @@ def test_main_page_renders(tmp_path: Path) -> None:
             assert 'id="fmt-md"' in response.text
             assert 'id="fmt-pdf"' in response.text
             assert response.text.count('name="project_name"') == 1
-            assert response.text.index("Настройки проекта") < response.text.index("Ссылки на страницы")
+            # Order: links first, then project settings, then the collapsed login/recognition block.
+            assert response.text.index("Ссылки на страницы") < response.text.index("Настройки проекта")
             assert response.text.index("Настройки проекта") < response.text.index("Папка вывода")
-            assert response.text.index("Настройки проекта") < response.text.index("Логин / email")
+            assert response.text.index("Папка вывода") < response.text.index("Логин / email")
+            assert 'id="advanced-settings"' in response.text
             assert 'id="site-username"' in response.text
             assert 'id="site-password"' in response.text
             assert "Обзор…" in response.text
-            assert "Зафиксировать ссылку" in response.text
+            assert "Зафиксировать ссылку" not in response.text  # saved automatically
+            assert 'id="lock-project-pages"' not in response.text
+            assert 'id="pages-save-status"' in response.text
+            assert "data-start-summary" in response.text
+            assert "data-url-status" in response.text
             assert "process-crumbs" in response.text
             assert ">Состав<" in response.text
             assert ">Обработка<" in response.text
             assert ">Результат<" in response.text
             assert "Дополнить состав" not in response.text
             assert "Добавить ссылку" in response.text
-            assert "Пропущенные уроки можно добавить позже" in response.text
+            assert "Уже скачанные страницы повторно не качаются" in response.text
             assert "Эта ссылка уже есть в списке проекта" in response.text
             assert "data-dup-hint" in response.text
             assert response.text.index('id="browse-output-path"') < response.text.index('id="output-path-input"')

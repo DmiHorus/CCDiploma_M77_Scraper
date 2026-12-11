@@ -10,22 +10,17 @@
           <input name="project_name" id="project-name-input" required placeholder="Название проекта"
             autocomplete="off"
             value="{{ nav.project or '' }}"
-            class="w-full text-2xl font-bold tracking-tight bg-transparent border-0 border-b border-transparent px-0 py-1 text-[var(--text)] placeholder:text-[var(--text-faint)] focus:outline-none focus:border-[var(--accent)] focus:ring-0 transition"
-            readonly>
+            class="w-full text-2xl font-bold tracking-tight bg-transparent border-0 border-b border-[var(--border)] px-0 py-1 text-[var(--text)] placeholder:text-[var(--text-faint)] focus:outline-none focus:border-[var(--accent)] focus:ring-0 transition">
         </label>
-        <button type="button" id="edit-project-name" title="Изменить название" aria-label="Изменить название"
-          class="grid place-items-center h-9 w-9 rounded-lg border border-[var(--border)] text-[var(--text-faint)] hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors">
-          <svg style="width:16px;height:16px" viewBox="0 0 24 24"><use href="#i-pencil"/></svg>
-        </button>
-        <select id="existing-project-picker" title="Выбрать существующий проект"
+        <select id="existing-project-picker" title="Открыть существующий проект" aria-label="Открыть существующий проект"
           class="max-w-[14rem] rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent transition">
-          <option value="">— выбрать из списка —</option>
+          <option value="">— открыть существующий —</option>
           {% for name in project_names %}
           <option value="{{ name }}" {% if nav.project == name %}selected{% endif %}>{{ name }}</option>
           {% endfor %}
         </select>
       </div>
-      <p class="mt-2 text-sm text-[var(--text-muted)]">Добавьте ссылки на уроки — сервис скачает страницы, распознает изображения и соберёт выбранные форматы.</p>
+      <p class="mt-2 text-sm text-[var(--text-muted)]">Назовите проект и добавьте ссылки на уроки — список сохраняется автоматически. Сервис скачает страницы, распознает изображения и соберёт выбранные форматы.</p>
     </div>
 
     {% if interrupted_jobs %}
@@ -54,6 +49,63 @@
     </p>
 
     <section class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 shadow-sm">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-semibold text-[var(--text)] flex items-center gap-2">
+          <svg style="width:16px;height:16px" class="text-[var(--accent)]" viewBox="0 0 24 24"><use href="#i-logo"/></svg>
+          Ссылки на страницы
+        </h2>
+        <span class="text-xs font-medium text-[var(--text-muted)]" data-url-count>1 ссылка</span>
+      </div>
+      <p class="text-xs text-[var(--text-faint)] mb-4">Вставьте ссылки по одной, импортируйте .txt или откройте существующий проект. Уже скачанные страницы повторно не качаются — отметка «скачана» видна у каждой ссылки.</p>
+
+      <div id="url-list" class="flex flex-col gap-2.5">
+        <div class="url-row flex gap-2 items-start">
+          <div class="flex-1">
+            <input type="text" inputmode="url" autocomplete="url" name="urls" placeholder="https://example.com/lesson" required
+              class="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm placeholder:text-[var(--text-faint)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent transition">
+            <p data-dup-hint hidden class="mt-1 text-xs text-[var(--fail)]">Эта ссылка уже есть в списке проекта</p>
+            <p data-url-status hidden class="mt-1 text-xs"></p>
+          </div>
+          <div class="flex gap-1 shrink-0">
+            <button type="button" data-url-up title="Переместить вверх" class="grid place-items-center h-9 w-9 rounded-lg border border-[var(--border)] text-[var(--text-faint)] hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors">
+              <svg style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#i-up"/></svg>
+            </button>
+            <button type="button" data-url-down title="Переместить вниз" class="grid place-items-center h-9 w-9 rounded-lg border border-[var(--border)] text-[var(--text-faint)] hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors">
+              <svg style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#i-down"/></svg>
+            </button>
+            <button type="button" data-url-remove title="Удалить" class="grid place-items-center h-9 w-9 rounded-lg border border-[var(--border)] text-[var(--text-faint)] hover:text-[var(--fail)] hover:border-[var(--fail)]/40 transition-colors">
+              <svg style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#i-trash"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2 mt-3">
+        <button type="button" id="add-url" class="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-[var(--border-strong)] px-3 py-2 text-sm text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--accent)] transition-colors">
+          <svg style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#i-plus"/></svg>
+          Добавить ссылку
+        </button>
+        <label class="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-[var(--border-strong)] px-3 py-2 text-sm text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--accent)] transition-colors cursor-pointer">
+          <svg style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#i-upload"/></svg>
+          Импорт .txt со списком
+          <input type="file" id="url-file" accept=".txt,text/plain" hidden>
+        </label>
+      </div>
+      <p id="pages-save-status" role="status" class="text-xs text-[var(--text-faint)] mt-2">Список сохранится автоматически, когда вы назовёте проект и добавите ссылки.</p>
+
+      <details class="mt-4 group">
+        <summary class="cursor-pointer list-none inline-flex items-center gap-1.5 text-sm text-[var(--text-faint)] hover:text-[var(--text-muted)] transition-colors">
+          <svg style="width:14px;height:14px" class="transition-transform group-open:rotate-180" viewBox="0 0 24 24"><use href="#i-chevron"/></svg>
+          Вставить список ссылок
+        </summary>
+        <label class="field mt-2 block">
+          <textarea id="url-paste" rows="4" placeholder="По одной ссылке на строку. Строки, начинающиеся с #, игнорируются."
+            class="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-mono placeholder:text-[var(--text-faint)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent transition"></textarea>
+        </label>
+      </details>
+    </section>
+
+    <section class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 shadow-sm">
       <h2 class="text-sm font-semibold mb-4">Настройки проекта</h2>
       <label class="field flex flex-col gap-1.5 text-sm">
         <span class="text-[var(--text-muted)]">Папка вывода</span>
@@ -66,21 +118,6 @@
             class="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent transition">
         </div>
       </label>
-      <div class="grid sm:grid-cols-2 gap-4 mt-4">
-        <label class="field flex flex-col gap-1.5 text-sm">
-          <span class="text-[var(--text-muted)]">Логин / email</span>
-          <input name="username" id="site-username" autocomplete="username" placeholder="для входа на сайт"
-            value="{{ site_username or '' }}"
-            class="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm placeholder:text-[var(--text-faint)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent transition">
-        </label>
-        <label class="field flex flex-col gap-1.5 text-sm">
-          <span class="text-[var(--text-muted)]">Пароль</span>
-          <input name="password" id="site-password" type="password" autocomplete="current-password"
-            placeholder="{% if has_saved_password %}сохранён в .env — оставьте пустым{% else %}пароль от сайта{% endif %}"
-            class="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent transition">
-        </label>
-      </div>
-      <p class="text-xs text-[var(--text-faint)] mt-2">Нужны для входа на сайт. Сохраняются в локальном файле .env (не в git и не в истории задач).</p>
       <fieldset class="mt-5">
         <legend class="text-sm text-[var(--text-muted)] mb-2">Форматы вывода</legend>
         <div class="flex flex-wrap gap-x-5 gap-y-2 text-sm">
@@ -108,75 +145,33 @@
       </fieldset>
     </section>
 
-    <section class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 shadow-sm">
-      <div class="flex items-center justify-between mb-3">
-        <h2 class="text-sm font-semibold text-[var(--text)] flex items-center gap-2">
-          <svg style="width:16px;height:16px" class="text-[var(--accent)]" viewBox="0 0 24 24"><use href="#i-logo"/></svg>
-          Ссылки на страницы
-        </h2>
-        <span class="text-xs font-medium text-[var(--text-muted)]" data-url-count>1 ссылка</span>
-      </div>
-      <ol class="text-xs text-[var(--text-faint)] mb-4 list-decimal pl-4 space-y-1">
-        <li>Соберите список уроков: вручную, импортом или выбором существующего проекта.</li>
-        <li>Проверьте счётчик справа — это число уникальных ссылок. Повтор в списке выделяется красным и в фиксацию не входит.</li>
-        <li>Нажмите «Зафиксировать ссылку», чтобы закрепить текущий список.</li>
-        <li>Пропущенные уроки можно добавить позже: выберите проект, нажмите «Добавить ссылку» и запустите обработку — уже скачанные страницы не качаются заново.</li>
-      </ol>
-
-      <div id="url-list" class="flex flex-col gap-2.5">
-        <div class="url-row flex gap-2 items-start">
-          <div class="flex-1">
-            <input type="text" inputmode="url" autocomplete="url" name="urls" placeholder="https://example.com/lesson" required
-              class="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm placeholder:text-[var(--text-faint)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent transition">
-            <p data-dup-hint hidden class="mt-1 text-xs text-[var(--fail)]">Эта ссылка уже есть в списке проекта</p>
-          </div>
-          <div class="flex gap-1 shrink-0">
-            <button type="button" data-url-up title="Переместить вверх" class="grid place-items-center h-9 w-9 rounded-lg border border-[var(--border)] text-[var(--text-faint)] hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors">
-              <svg style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#i-up"/></svg>
-            </button>
-            <button type="button" data-url-down title="Переместить вниз" class="grid place-items-center h-9 w-9 rounded-lg border border-[var(--border)] text-[var(--text-faint)] hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors">
-              <svg style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#i-down"/></svg>
-            </button>
-            <button type="button" data-url-remove title="Удалить" class="grid place-items-center h-9 w-9 rounded-lg border border-[var(--border)] text-[var(--text-faint)] hover:text-[var(--fail)] hover:border-[var(--fail)]/40 transition-colors">
-              <svg style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#i-trash"/></svg>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div class="flex flex-wrap gap-2 mt-3">
-        <button type="button" id="add-url" class="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-[var(--border-strong)] px-3 py-2 text-sm text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--accent)] transition-colors">
-          <svg style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#i-plus"/></svg>
-          Добавить ссылку
-        </button>
-        <label class="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-[var(--border-strong)] px-3 py-2 text-sm text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--accent)] transition-colors cursor-pointer">
-          <svg style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#i-upload"/></svg>
-          Импорт .txt со списком
-          <input type="file" id="url-file" accept=".txt,text/plain" hidden>
+    <details class="group rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 shadow-sm" id="advanced-settings">
+      <summary class="cursor-pointer list-none text-sm font-semibold flex items-center gap-2 text-[var(--text)]">
+        <svg style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#i-chevron"/></svg>
+        Вход на сайт и распознавание контента
+      </summary>
+      <div class="mt-4">
+      <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--text-faint)] mb-2">Вход на сайт</h3>
+      <div class="grid sm:grid-cols-2 gap-4">
+        <label class="field flex flex-col gap-1.5 text-sm">
+          <span class="text-[var(--text-muted)]">Логин / email</span>
+          <input name="username" id="site-username" autocomplete="username" placeholder="для входа на сайт"
+            value="{{ site_username or '' }}"
+            class="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm placeholder:text-[var(--text-faint)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent transition">
         </label>
-        <button type="button" id="lock-project-pages" class="lock-pages-btn inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-2 text-sm hover:border-[var(--accent)] transition-colors">
-          Зафиксировать ссылку
-        </button>
-      </div>
-      <p id="pages-lock-status" class="text-xs text-[var(--text-faint)] mt-2">Список ещё не зафиксирован. Счётчик показывает текущие поля, а не окончательный состав проекта.</p>
-
-      <details class="mt-4 group">
-        <summary class="cursor-pointer list-none inline-flex items-center gap-1.5 text-sm text-[var(--text-faint)] hover:text-[var(--text-muted)] transition-colors">
-          <svg style="width:14px;height:14px" class="transition-transform group-open:rotate-180" viewBox="0 0 24 24"><use href="#i-chevron"/></svg>
-          Вставить список ссылок
-        </summary>
-        <label class="field mt-2 block">
-          <textarea id="url-paste" rows="4" placeholder="По одной ссылке на строку. Строки, начинающиеся с #, игнорируются."
-            class="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-mono placeholder:text-[var(--text-faint)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent transition"></textarea>
+        <label class="field flex flex-col gap-1.5 text-sm">
+          <span class="text-[var(--text-muted)]">Пароль</span>
+          <input name="password" id="site-password" type="password" autocomplete="current-password"
+            placeholder="{% if has_saved_password %}сохранён в .env — оставьте пустым{% else %}пароль от сайта{% endif %}"
+            class="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent transition">
         </label>
-      </details>
-    </section>
+      </div>
+      <p class="text-xs text-[var(--text-faint)] mt-1 mb-5">Нужны только если сайт требует вход; можно оставить пустым — сервис спросит при необходимости. Сохраняются в локальном файле .env (не в git и не в истории задач).</p>
 
-    <section class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 shadow-sm">
-      <h2 class="text-sm font-semibold mb-1 flex items-center gap-2">
+      <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--text-faint)] mb-1 flex items-center gap-2">
         <svg style="width:16px;height:16px" class="text-[var(--ai)]" viewBox="0 0 24 24"><use href="#i-sparkles"/></svg>
         Распознавание контента
-      </h2>
+      </h3>
       <p class="text-xs text-[var(--text-faint)] mb-4">Управляет тем, как сервис работает с браузером и изображениями. «Авто» — рекомендуемый режим для большинства страниц.</p>
       <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <label class="field flex flex-col gap-1.5 text-sm">
@@ -223,9 +218,12 @@
             class="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-mono placeholder:text-[var(--text-faint)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent transition">
         </label>
       </details>
-    </section>
+    </div>
+    </details>
 
-    <div class="flex justify-end gap-2">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <p data-start-summary role="status" class="text-sm text-[var(--text-muted)]"></p>
+      <div class="flex gap-2">
       <button type="button" id="clear-form" class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-4 py-3.5 text-sm text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors">
         Очистить форму
       </button>
@@ -233,6 +231,7 @@
         Начать
         <svg style="width:19px;height:19px" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
       </button>
+      </div>
     </div>
   </form>
 </div>

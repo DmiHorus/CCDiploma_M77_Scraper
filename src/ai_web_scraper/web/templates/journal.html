@@ -13,9 +13,20 @@
 
   <section class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 shadow-sm">
     {% if entries %}
-    <ul class="flex flex-col divide-y divide-[var(--border)]">
+    {% set sources = entries|map(attribute='source')|unique|sort|list %}
+    <div class="flex flex-wrap items-center gap-3 mb-4">
+      <label class="flex items-center gap-2 text-sm text-[var(--text-muted)]">
+        Источник
+        <select data-journal-source class="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] transition">
+          <option value="">все</option>
+          {% for source in sources %}<option value="{{ source }}">{{ source }}</option>{% endfor %}
+        </select>
+      </label>
+      <span class="text-xs text-[var(--text-faint)]" data-journal-count role="status">{{ entries|length }} записей</span>
+    </div>
+    <ul class="flex flex-col divide-y divide-[var(--border)]" data-journal-list>
       {% for item in entries %}
-      <li class="py-3 first:pt-0 last:pb-0">
+      <li class="py-3 first:pt-0 last:pb-0" data-journal-entry data-source="{{ item.source }}">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
           <p class="text-sm font-medium text-[var(--fail)]">{{ item.message }}</p>
           <p class="text-xs font-mono text-[var(--text-faint)]">{{ item.ts }}</p>
@@ -23,7 +34,8 @@
         <p class="mt-1 text-xs text-[var(--text-muted)]">
           источник: {{ item.source }}
           {% if item.path %} · {{ item.path }}{% endif %}
-          {% if item.job_id %} · задача {{ item.job_id }}{% endif %}
+          {% if item.job_id %} · задача <a href="/jobs/{{ item.job_id }}" class="text-[var(--accent-strong)] hover:underline">{{ item.job_id }}</a>{% endif %}
+          · <button type="button" data-journal-copy class="text-[var(--text-muted)] hover:text-[var(--text)] underline-offset-2 hover:underline">копировать</button>
         </p>
         {% if item.detail %}
         <pre class="mt-2 text-xs font-mono text-[var(--text-faint)] whitespace-pre-wrap">{{ item.detail }}</pre>

@@ -7,9 +7,19 @@
 
   <section class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5" aria-label="Содержимое">
     <h2 class="px-1.5 pb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-faint)]">Страницы</h2>
+    {% if pages|length > 5 %}
+    <div class="px-1 pb-2 flex flex-col gap-1.5">
+      <input type="search" data-page-search aria-label="Поиск по страницам" placeholder="Поиск по названию"
+        class="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5 text-xs placeholder:text-[var(--text-faint)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent transition">
+      <label class="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+        <input type="checkbox" data-page-warnings> Только с предупреждениями
+      </label>
+      <p class="text-xs text-[var(--text-faint)]" data-page-filter-note role="status" hidden></p>
+    </div>
+    {% endif %}
     <ul class="page-list flex flex-col gap-0.5 max-h-[70vh] overflow-auto">
       {% for page in pages %}
-      <li>
+      <li data-page-item data-title="{{ page.title|lower }}" data-has-warnings="{{ '1' if page.warnings else '0' }}">
         <button type="button" data-document="{{ page.id }}"
           class="linkish w-full flex items-center gap-2 text-left rounded-lg px-2.5 py-2 text-sm transition-colors
           {% if page.id == selected %}bg-[var(--accent-soft)] text-[var(--text)] is-active{% else %}text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]{% endif %}">

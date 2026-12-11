@@ -62,6 +62,30 @@
     </div>
   </div>
 
+  {% if page_rows and page_rows|length > 1 %}
+  <details class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden" data-page-list {% if job.status.value in ['RUNNING','AWAITING_CREDENTIALS','FAILED','INTERRUPTED'] %}open{% endif %}>
+    <summary class="cursor-pointer list-none px-5 py-3.5 text-sm font-semibold text-[var(--text)] flex items-center justify-between gap-2">
+      <span class="flex items-center gap-1.5">
+        <svg style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#i-chevron"/></svg>
+        Страницы
+      </span>
+      <span class="text-xs font-normal text-[var(--text-muted)] tabular-nums">готово {{ completed_count|default(0) }} из {{ page_rows|length }}</span>
+    </summary>
+    <ol class="border-t border-[var(--border)] max-h-72 overflow-auto divide-y divide-[var(--border)]">
+      {% for row in page_rows %}
+      <li class="flex items-center gap-3 px-5 py-2 text-sm" data-page-row data-state="{{ row.state }}">
+        <span class="w-6 shrink-0 text-right text-xs tabular-nums text-[var(--text-faint)]">{{ row.index }}</span>
+        <span class="job-ellipsis flex-1 font-mono text-xs text-[var(--text-muted)]" title="{{ row.url }}">{{ row.url }}</span>
+        <span class="shrink-0 text-xs
+          {% if row.state == 'done' %}text-[var(--ok)]{% elif row.state == 'current' %}text-[var(--accent-strong)] font-semibold{% elif row.state == 'failed' %}text-[var(--fail)]{% else %}text-[var(--text-faint)]{% endif %}">
+          {% if row.state == 'done' %}✓ готово{% elif row.state == 'current' %}● идёт{% elif row.state == 'failed' %}✕ остановилась{% else %}ожидает{% endif %}
+        </span>
+      </li>
+      {% endfor %}
+    </ol>
+  </details>
+  {% endif %}
+
   {% if job.status.value in ['INTERRUPTED', 'FAILED', 'CANCELLED'] %}
   {% set total_pages = job.urls|length %}
   <div class="rounded-2xl border border-[var(--warn)]/40 bg-[var(--warn-soft)] p-5 sm:p-6" data-stopped-summary>

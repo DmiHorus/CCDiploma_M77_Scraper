@@ -301,6 +301,25 @@ def page_summary(job) -> dict:
     }
 
 
+def page_rows(job, remaining: list[str]) -> list[dict]:
+    """Per-page state for the processing screen: done / current / failed / waiting."""
+    pending = set(remaining)
+    running = job.status in (JobStatus.RUNNING, JobStatus.AWAITING_CREDENTIALS)
+    stopped = job.status in _STOPPED_STATUSES
+    rows: list[dict] = []
+    for index, url in enumerate(job.urls, start=1):
+        if url not in pending:
+            state = "done"
+        elif url == job.current_url and running:
+            state = "current"
+        elif url == job.current_url and stopped:
+            state = "failed"
+        else:
+            state = "waiting"
+        rows.append({"index": index, "url": url, "state": state})
+    return rows
+
+
 def progress_context(service, job) -> dict:
     """Template context shared by the processing page and its live partial."""
     remaining = service.remaining_urls(job)
@@ -309,6 +328,7 @@ def progress_context(service, job) -> dict:
     return {
         "stages": stages_for_options(job.options),
         "elapsed": _elapsed(job),
+        "page_rows": page_rows(job, remaining),
         "remaining_count": len(remaining),
         "completed_count": len(job.urls) - len(remaining),
         "error_count": len(errors),

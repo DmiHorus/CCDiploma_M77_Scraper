@@ -47,21 +47,7 @@
   }
 
   let downloadedUrls = new Set();
-  let pagesLockedVisual = false;
-  const LOCK_LABEL = "Зафиксировать ссылку";
   const START_JOB_ARROW = `<svg style="width:19px;height:19px" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>`;
-
-  function setLockButton(locked, count = 0) {
-    const lockBtn = $("#lock-project-pages");
-    if (!lockBtn) return;
-    pagesLockedVisual = Boolean(locked);
-    lockBtn.classList.toggle("is-locked", pagesLockedVisual);
-    if (pagesLockedVisual) {
-      lockBtn.textContent = `Зафиксировано ${pluralizeLinks(count)}`;
-    } else {
-      lockBtn.textContent = LOCK_LABEL;
-    }
-  }
 
   function updateStartLabel() {
     const btn = $("#start-job");
@@ -89,19 +75,72 @@
     const inputs = $$("#url-list input[name='urls']");
     const seen = new Map();
     let duplicates = 0;
+    let invalid = 0;
+    let fresh = 0;
+    let known = 0;
     inputs.forEach((input) => {
       const key = urlIdentity(input.value);
-      const hint = input.closest(".url-row")?.querySelector("[data-dup-hint]");
+      const row = input.closest(".url-row");
+      const hint = row?.querySelector("[data-dup-hint]");
+      const status = row?.querySelector("[data-url-status]");
       const isDup = Boolean(key && seen.has(key));
+      const isInvalid = Boolean(key && !isHttpUrl(key));
       input.classList.toggle("url-input-duplicate", isDup);
-      if (isDup) input.setAttribute("aria-invalid", "true");
+      if (isDup || isInvalid) input.setAttribute("aria-invalid", "true");
       else input.removeAttribute("aria-invalid");
       if (hint) hint.hidden = !isDup;
+      let label = "";
+      let tone = "";
+      if (key && !isDup) {
+        if (isInvalid) {
+          label = "Некорректная ссылка: нужен адрес вида https://…";
+          tone = "text-[var(--fail)]";
+        } else if (downloadedUrls.has(key)) {
+          label = "✓ скачана";
+          tone = "text-[var(--ok)]";
+        } else if (downloadedUrls.size) {
+          label = "новая";
+          tone = "text-[var(--accent-strong)]";
+        }
+      }
+      if (status) {
+        status.hidden = !label;
+        status.textContent = label;
+        status.className = `mt-1 text-xs ${tone}`;
+      }
       if (!key) return;
-      if (isDup) duplicates += 1;
-      else seen.set(key, input);
+      if (isDup) {
+        duplicates += 1;
+        return;
+      }
+      seen.set(key, input);
+      if (isInvalid) invalid += 1;
+      else if (downloadedUrls.has(key)) known += 1;
+      else fresh += 1;
     });
-    return { unique: seen.size, duplicates, filled: filledUrlCount() };
+    return { unique: seen.size, duplicates, invalid, fresh, known, filled: filledUrlCount() };
+  }
+
+  function updateStartSummary(stats) {
+    const el = $("[data-start-summary]");
+    if (!el) return;
+    el.classList.remove("text-[var(--fail)]");
+    if (stats.invalid) {
+      el.textContent = `Исправьте ссылки, которые не похожи на адрес (${stats.invalid}) — иначе запуск невозможен.`;
+      el.classList.add("text-[var(--fail)]");
+      return;
+    }
+    if (!stats.unique) {
+      el.textContent = "";
+      return;
+    }
+    if (stats.known) {
+      el.textContent = stats.fresh
+        ? `Новых: ${stats.fresh}, уже скачано: ${stats.known} — будет обработано ${stats.fresh}.`
+        : `Все ${pluralizeLinks(stats.known)} уже скачаны — запуск ничего не загрузит заново.`;
+      return;
+    }
+    el.textContent = `Будет обработано ${pluralizeLinks(stats.unique)}.`;
   }
 
   function updateUrlCount() {
@@ -119,8 +158,9 @@
         counter.classList.add("text-[var(--text-muted)]");
       }
     }
-    if (!pagesLockedVisual) setLockButton(false);
     updateStartLabel();
+    updateStartSummary(stats);
+    scheduleAutosave();
     return stats;
   }
 
@@ -158,6 +198,7 @@
         <input type="text" inputmode="url" autocomplete="url" name="urls" placeholder="https://example.com/lesson" value="${value.replace(/"/g, "&quot;")}"
           class="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm placeholder:text-[var(--text-faint)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent transition">
         <p data-dup-hint hidden class="mt-1 text-xs text-[var(--fail)]">Эта ссылка уже есть в списке проекта</p>
+        <p data-url-status hidden class="mt-1 text-xs"></p>
       </div>
       <div class="flex gap-1 shrink-0">
         <button type="button" data-url-up title="Переместить вверх" class="grid place-items-center h-9 w-9 rounded-lg border border-[var(--border)] text-[var(--text-faint)] hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors">
@@ -206,16 +247,6 @@
     if ($("#fmt-pdf") && flags.save_pdf != null) $("#fmt-pdf").checked = Boolean(flags.save_pdf);
   }
 
-  function setProjectNameEditable(editable) {
-    const input = $("#project-name-input");
-    if (!input) return;
-    input.readOnly = !editable;
-    if (editable) {
-      input.focus();
-      input.select();
-    }
-  }
-
   function knownProjectNames() {
     const picker = $("#existing-project-picker");
     if (!picker) return [];
@@ -227,8 +258,8 @@
     replaceUrlRows([]);
     const paste = $("#url-paste");
     if (paste) paste.value = "";
-    setPagesLockStatus("Новый проект: список страниц очищен. Добавьте ссылки и зафиксируйте состав.", false);
-    setLockButton(false);
+    lastSavedKey = "";
+    setSaveStatus("Новый проект: добавьте ссылки — список сохранится автоматически.");
     updateStartLabel();
   }
 
@@ -236,10 +267,7 @@
 
   function setProjectNameField(name) {
     const input = $("#project-name-input");
-    if (input) {
-      input.value = name || "";
-      input.readOnly = true;
-    }
+    if (input) input.value = name || "";
     const picker = $("#existing-project-picker");
     if (!picker) return;
     const label = name || "";
@@ -290,24 +318,19 @@
       }
       applyProjectCoverage(data);
       if (data.locked) {
+        lastSavedKey = JSON.stringify({ name, urls });
         const extra = data.downloaded_count
-          ? ` На диске ${pluralizeLinks(data.downloaded_count)}, не скачано ${pluralizeLinks(data.missing_count)}.`
-          : " Пропущенные уроки можно добавить позже.";
-        setPagesLockStatus(
-          `Зафиксировано: ${pluralizeLinks(data.count)}.${extra} Новые уроки добавляйте кнопкой «Добавить ссылку».`,
-          true,
-        );
-        setLockButton(true, data.count);
+          ? ` · на диске ${data.downloaded_count}, не скачано ${data.missing_count}`
+          : "";
+        setSaveStatus(`Проект открыт: ${pluralizeLinks(data.count)}${extra}. Изменения сохраняются автоматически.`, "ok");
       } else if (urls.length) {
-        setLockButton(false);
-        setPagesLockStatus(
-          `Собрано из прошлых запусков: ${pluralizeLinks(data.count)}. Проверьте список и нажмите «Зафиксировать». Новые уроки — через «Добавить ссылку».`,
-          false,
-        );
+        lastSavedKey = "";
+        setSaveStatus(`Собрано из прошлых запусков: ${pluralizeLinks(data.count)}. Список сохранится автоматически.`);
       } else {
-        setLockButton(false);
-        setPagesLockStatus("У этого проекта пока нет сохранённых ссылок. Добавьте их и зафиксируйте состав.", false);
+        lastSavedKey = "";
+        setSaveStatus("У проекта пока нет ссылок. Добавьте их — список сохранится автоматически.");
       }
+      updateUrlCount();
       saveDraft(form);
     } catch (err) {
       const text = "Ошибка сети — не удалось загрузить страницы проекта";
@@ -326,11 +349,12 @@
     if (!input) return;
     const name = input.value.trim();
     input.value = name;
-    input.readOnly = true;
     if (name === committedProjectName) {
       if (form) saveDraft(form);
+      scheduleAutosave();
       return;
     }
+    const previous = committedProjectName;
     committedProjectName = name;
     if (name && knownProjectNames().includes(name)) {
       loadProjectIntoForm(form, name);
@@ -338,8 +362,11 @@
     }
     const picker = $("#existing-project-picker");
     if (picker) picker.value = "";
-    clearProjectPages();
+    // Naming a fresh form keeps the links typed so far; switching an opened
+    // project to a different new name starts that project from scratch.
+    if (previous) clearProjectPages();
     if (form) saveDraft(form);
+    scheduleAutosave();
   }
 
   function saveDraft(form) {
@@ -375,10 +402,7 @@
     const picker = $("#existing-project-picker");
     if (picker) picker.value = "";
     const input = $("#project-name-input");
-    if (input) {
-      input.value = "";
-      input.readOnly = true;
-    }
+    if (input) input.value = "";
     committedProjectName = "";
     clearProjectPages();
     if (form) saveDraft(form);
@@ -403,7 +427,6 @@
 
   function resetJobForm(form) {
     form.reset();
-    setProjectNameEditable(false);
     committedProjectName = (form.project_name?.value || "").trim();
     const list = $("#url-list");
     if (list) {
@@ -418,17 +441,81 @@
     try {
       sessionStorage.removeItem(DRAFT_KEY);
     } catch (e) {}
-    setLockButton(false);
+    lastSavedKey = "";
     updateUrlCount();
   }
 
-  function setPagesLockStatus(text, locked = false, error = false) {
-    const status = $("#pages-lock-status");
+  function setSaveStatus(text, state = "idle") {
+    const status = $("#pages-save-status");
     if (!status) return;
     status.textContent = text;
-    status.classList.toggle("text-[var(--ok)]", locked && !error);
-    status.classList.toggle("text-[var(--fail)]", error);
-    status.classList.toggle("text-[var(--text-faint)]", !locked && !error);
+    status.classList.toggle("text-[var(--ok)]", state === "ok");
+    status.classList.toggle("text-[var(--fail)]", state === "error");
+    status.classList.toggle("text-[var(--text-faint)]", state === "idle" || state === "saving");
+  }
+
+  // --- Automatic saving of the project's page list --------------------------
+  // The list is stored on the server (projects.json) whenever it is valid, so
+  // there is no separate "lock" step; starting a job flushes any pending save.
+  let lastSavedKey = "";
+  let autosaveTimer = null;
+  let autosaveInFlight = null;
+
+  function isHttpUrl(value) {
+    return /^https?:\/\/[^\s/$.?#][^\s]*$/i.test(value);
+  }
+
+  function currentAutosavePayload() {
+    const name = ($("#project-name-input")?.value || "").trim();
+    const urls = $$("#url-list input[name='urls']").map((el) => el.value.trim()).filter(Boolean);
+    if (!name || !urls.length) return null;
+    if (new Set(urls).size !== urls.length || !urls.every(isHttpUrl)) return null;
+    return { name, urls };
+  }
+
+  function scheduleAutosave() {
+    if (!$("#job-form")) return;
+    window.clearTimeout(autosaveTimer);
+    autosaveTimer = window.setTimeout(() => {
+      autosaveProject();
+    }, 700);
+  }
+
+  async function autosaveProject() {
+    window.clearTimeout(autosaveTimer);
+    if (autosaveInFlight) await autosaveInFlight;
+    const payload = currentAutosavePayload();
+    if (!payload) return;
+    const key = JSON.stringify(payload);
+    if (key === lastSavedKey) return;
+    setSaveStatus("Сохраняю список…", "saving");
+    autosaveInFlight = (async () => {
+      try {
+        const response = await fetch("/api/projects/lock", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          const text = data.detail || "Не удалось сохранить список страниц";
+          setSaveStatus(text, "error");
+          await reportError(text, { detail: JSON.stringify(data) });
+          return;
+        }
+        lastSavedKey = key;
+        applyProjectCoverage(data);
+        const extra = data.downloaded_count
+          ? ` · на диске ${data.downloaded_count}, не скачано ${data.missing_count}`
+          : "";
+        setSaveStatus(`Список сохранён автоматически: ${pluralizeLinks(data.count)}${extra}.`, "ok");
+      } catch (err) {
+        setSaveStatus("Ошибка сети — список не сохранён. Он будет сохранён при запуске.", "error");
+        await reportError("Ошибка сети — не удалось сохранить список страниц");
+      }
+    })();
+    await autosaveInFlight;
+    autosaveInFlight = null;
   }
 
   function replaceUrlRows(urls) {
@@ -525,28 +612,14 @@
       updateUrlCount();
     });
     committedProjectName = (form.project_name?.value || "").trim();
-    $("#edit-project-name")?.addEventListener("click", () => {
-      const input = $("#project-name-input");
-      if (input && !input.readOnly) {
-        commitProjectName(form);
-        return;
-      }
-      setProjectNameEditable(true);
-    });
     $("#project-name-input")?.addEventListener("keydown", (event) => {
       if (event.key !== "Enter") return;
       event.preventDefault();
       commitProjectName(form);
     });
-    $("#project-name-input")?.addEventListener("blur", (event) => {
-      const input = $("#project-name-input");
-      if (!input || input.readOnly) return;
-      if (event.relatedTarget && event.relatedTarget.id === "edit-project-name") return;
-      commitProjectName(form);
-    });
+    $("#project-name-input")?.addEventListener("blur", () => commitProjectName(form));
     $("#clear-form")?.addEventListener("click", () => resetJobForm(form));
     $("#add-url")?.addEventListener("click", () => {
-      setLockButton(false);
       addUrlRow("", { focus: true });
     });
     $("#url-list")?.addEventListener("paste", (event) => {
@@ -562,9 +635,11 @@
       if (!row) return;
       if (event.target.closest("[data-url-up]")) {
         row.previousElementSibling?.before(row);
+        updateUrlCount();
       }
       if (event.target.closest("[data-url-down]")) {
         row.nextElementSibling?.after(row);
+        updateUrlCount();
       }
       if (event.target.closest("[data-url-remove]") && $$(".url-row").length > 1) {
         row.remove();
@@ -579,66 +654,6 @@
         const url = line.trim();
         if (!url || url.startsWith("#")) continue;
         addUrlRow(url);
-      }
-    });
-    $("#lock-project-pages")?.addEventListener("click", async () => {
-      const error = $("#form-error");
-      const name = (form.project_name?.value || "").trim();
-      const stats = updateUrlCount();
-      const urls = $$("#url-list input[name='urls']").map((el) => el.value.trim()).filter(Boolean);
-      if (!name) {
-        setPagesLockStatus("Сначала укажите название проекта — фиксация привязана к нему.", false, true);
-        return;
-      }
-      if (!urls.length) {
-        setPagesLockStatus("Добавьте хотя бы одну ссылку, затем зафиксируйте состав.", false, true);
-        return;
-      }
-      if (stats.duplicates) {
-        setPagesLockStatus(
-          `Нельзя зафиксировать ${pluralizeLinks(stats.filled)}: повтор выделен красным. Удалите его — в проект войдут ${pluralizeLinks(stats.unique)}.`,
-          false,
-          true,
-        );
-        return;
-      }
-      try {
-        const response = await fetch("/api/projects/lock", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, urls }),
-        });
-        const data = await response.json();
-        if (!response.ok) {
-          const text = data.detail || "Не удалось зафиксировать список страниц";
-          if (error) {
-            error.hidden = false;
-            const span = error.querySelector(".error-text");
-            if (span) span.textContent = text;
-            else error.textContent = text;
-          }
-          await reportError(text, { detail: JSON.stringify(data) });
-          return;
-        }
-        if (Array.isArray(data.urls) && data.urls.length) {
-          replaceUrlRows(data.urls);
-        }
-        applyProjectCoverage(data);
-        setPagesLockStatus(
-          `Зафиксировано: ${pluralizeLinks(data.count)} для проекта «${data.name}». Пропущенные уроки добавьте кнопкой «Добавить ссылку».`,
-          true,
-        );
-        setLockButton(true, data.count);
-        saveDraft(form);
-      } catch (err) {
-        const text = "Ошибка сети — не удалось зафиксировать список страниц";
-        if (error) {
-          error.hidden = false;
-          const span = error.querySelector(".error-text");
-          if (span) span.textContent = text;
-          else error.textContent = text;
-        }
-        await reportError(text);
       }
     });
     $("#browse-output-path")?.addEventListener("click", async (event) => {
@@ -682,6 +697,16 @@
         restoreSubmit();
         return;
       }
+      if (stats.invalid) {
+        error.hidden = false;
+        const span = error.querySelector(".error-text");
+        const text = "Некоторые ссылки не похожи на адрес (https://…). Исправьте их и повторите запуск.";
+        if (span) span.textContent = text;
+        else error.textContent = text;
+        restoreSubmit();
+        return;
+      }
+      await autosaveProject();
       const formats = formatFlags();
       if (!formats.save_html && !formats.save_json && !formats.save_markdown && !formats.save_pdf) {
         error.hidden = false;
@@ -792,7 +817,21 @@
       if (isEditingCredentials()) return;
       const html = await fetch(`/jobs/${jobId}/partials/progress`).then((r) => r.text());
       if (isEditingCredentials()) return;
+      // Re-rendering must not undo what the user did to the page list.
+      const listBefore = $("[data-page-list]", root);
+      const userToggled = listBefore?.dataset.userToggled === "1";
+      const wasOpen = listBefore?.open;
+      const scrollTop = $("ol", listBefore || document.createElement("div"))?.scrollTop || 0;
       root.innerHTML = html;
+      const listAfter = $("[data-page-list]", root);
+      if (listAfter) {
+        if (userToggled) {
+          listAfter.dataset.userToggled = "1";
+          listAfter.open = Boolean(wasOpen);
+        }
+        const rows = $("ol", listAfter);
+        if (rows) rows.scrollTop = scrollTop;
+      }
       const activity = $("[data-job-activity]", root)?.textContent || "";
       if (fromEvent || activity !== lastActivity) {
         lastEventAt = Date.now();
@@ -800,6 +839,13 @@
       }
       tickLive();
     };
+    root.addEventListener(
+      "toggle",
+      (event) => {
+        if (event.target?.matches?.("[data-page-list]")) event.target.dataset.userToggled = "1";
+      },
+      true,
+    );
     source.addEventListener("job_completed", () => {
       stopped = true;
       source.close();
@@ -893,6 +939,31 @@
     });
   }
 
+  const journalList = $("[data-journal-list]");
+  if (journalList) {
+    $("[data-journal-source]")?.addEventListener("change", (event) => {
+      const source = event.target.value;
+      let shown = 0;
+      $$("[data-journal-entry]", journalList).forEach((entry) => {
+        entry.hidden = Boolean(source) && entry.dataset.source !== source;
+        if (!entry.hidden) shown += 1;
+      });
+      const count = $("[data-journal-count]");
+      if (count) count.textContent = `${shown} записей`;
+    });
+    journalList.addEventListener("click", async (event) => {
+      const button = event.target.closest("[data-journal-copy]");
+      if (!button) return;
+      const entry = button.closest("[data-journal-entry]");
+      const text = entry?.innerText.replace(/\s*·?\s*копировать\s*$/m, "").trim() || "";
+      const ok = await copyToClipboard(text);
+      button.textContent = ok ? "скопировано" : "не удалось";
+      setTimeout(() => {
+        button.textContent = "копировать";
+      }, 1500);
+    });
+  }
+
   const workspace = $("[data-workspace]");
   if (workspace) {
     const jobId = workspace.dataset.jobId;
@@ -900,11 +971,47 @@
     let tab = "preview";
     let asset = null;
     const body = $("#workspace-body");
+    // The page list is re-rendered on every load, so its filter lives here.
+    const filter = { text: "", warnings: false };
+    const applyPageFilter = () => {
+      const search = $("[data-page-search]", body);
+      const checkbox = $("[data-page-warnings]", body);
+      if (search) search.value = filter.text;
+      if (checkbox) checkbox.checked = filter.warnings;
+      const items = $$("[data-page-item]", body);
+      let shown = 0;
+      items.forEach((item) => {
+        const visible =
+          item.dataset.title.includes(filter.text.toLowerCase()) &&
+          (!filter.warnings || item.dataset.hasWarnings === "1");
+        item.hidden = !visible;
+        if (visible) shown += 1;
+      });
+      const note = $("[data-page-filter-note]", body);
+      if (note) {
+        const active = Boolean(filter.text) || filter.warnings;
+        note.hidden = !active;
+        note.textContent = shown ? `Показано ${shown} из ${items.length}` : "Ничего не найдено";
+      }
+    };
+    body.addEventListener("input", (event) => {
+      if (event.target.matches?.("[data-page-search]")) {
+        filter.text = event.target.value.trim();
+        applyPageFilter();
+      }
+    });
+    body.addEventListener("change", (event) => {
+      if (event.target.matches?.("[data-page-warnings]")) {
+        filter.warnings = event.target.checked;
+        applyPageFilter();
+      }
+    });
     const load = async () => {
       const params = new URLSearchParams({ tab });
       if (documentId) params.set("document_id", documentId);
       if (asset) params.set("asset", asset);
       body.innerHTML = await fetch(`/jobs/${jobId}/partials/workspace?${params}`).then((r) => r.text());
+      applyPageFilter();
     };
     body.addEventListener("click", async (event) => {
       const docBtn = event.target.closest("[data-document]");
@@ -925,7 +1032,18 @@
         const target = openBtn.dataset.open;
         const query = new URLSearchParams({ target });
         if (documentId && (target === "pdf" || target === "markdown")) query.set("document_id", documentId);
-        await fetch(`/api/jobs/${jobId}/open?${query}`, { method: "POST" });
+        const label = openBtn.innerHTML;
+        let result = "Открыто";
+        try {
+          const response = await fetch(`/api/jobs/${jobId}/open?${query}`, { method: "POST" });
+          if (!response.ok) result = "Не удалось открыть";
+        } catch (e) {
+          result = "Не удалось открыть";
+        }
+        openBtn.textContent = result;
+        setTimeout(() => {
+          openBtn.innerHTML = label;
+        }, 1800);
         return;
       }
       const copyBtn = event.target.closest("[data-copy]");
