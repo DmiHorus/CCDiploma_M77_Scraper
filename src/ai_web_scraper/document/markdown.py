@@ -8,7 +8,6 @@ from ai_web_scraper.models import (
     HeadingBlock,
     ImageReference,
     ListBlock,
-    ListItem,
     MediaAsset,
     ParagraphBlock,
     QuoteBlock,

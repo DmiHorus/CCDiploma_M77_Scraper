@@ -77,7 +77,7 @@ def write_lesson(root: Path, slug: str = "intro", *, warnings: list[str] | None 
 
 async def fake_scrape(urls, config, dest, language="auto", cancel_event=None, **kwargs):
     dest.mkdir(parents=True, exist_ok=True)
-    stage("FETCH", f"https://example.com/lesson-1")
+    stage("FETCH", "https://example.com/lesson-1")
     stage("EXTRACT", "ok")
     stage("MEDIA", "1 images found")
     stage_warning("MEDIA", "2 images could not be downloaded")
