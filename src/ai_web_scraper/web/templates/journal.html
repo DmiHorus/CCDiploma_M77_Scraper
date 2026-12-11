@@ -22,23 +22,23 @@
           {% for source in sources %}<option value="{{ source }}">{{ source }}</option>{% endfor %}
         </select>
       </label>
-      <span class="text-xs text-[var(--text-faint)]" data-journal-count role="status">{{ entries|length }} записей</span>
+      <span class="text-xs text-[var(--text-faint)]" data-journal-count role="status">{{ entries|length }} {{ "запись" if entries|length % 10 == 1 and entries|length % 100 != 11 else ("записи" if entries|length % 10 in (2,3,4) and entries|length % 100 not in (12,13,14) else "записей") }}</span>
     </div>
     <ul class="flex flex-col divide-y divide-[var(--border)]" data-journal-list>
       {% for item in entries %}
       <li class="py-3 first:pt-0 last:pb-0" data-journal-entry data-source="{{ item.source }}">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
-          <p class="text-sm font-medium text-[var(--fail)]">{{ item.message }}</p>
+          <p class="min-w-0 break-words [overflow-wrap:anywhere] text-sm font-medium text-[var(--fail)]">{{ item.message }}</p>
           <p class="text-xs font-mono text-[var(--text-faint)]">{{ item.ts }}</p>
         </div>
-        <p class="mt-1 text-xs text-[var(--text-muted)]">
+        <p class="mt-1 break-words [overflow-wrap:anywhere] text-xs text-[var(--text-muted)]">
           источник: {{ item.source }}
           {% if item.path %} · {{ item.path }}{% endif %}
           {% if item.job_id %} · задача <a href="/jobs/{{ item.job_id }}" class="text-[var(--accent-strong)] hover:underline">{{ item.job_id }}</a>{% endif %}
           · <button type="button" data-journal-copy class="text-[var(--text-muted)] hover:text-[var(--text)] underline-offset-2 hover:underline">копировать</button>
         </p>
         {% if item.detail %}
-        <pre class="mt-2 text-xs font-mono text-[var(--text-faint)] whitespace-pre-wrap">{{ item.detail }}</pre>
+        <pre class="mt-2 text-xs font-mono text-[var(--text-faint)] whitespace-pre-wrap [overflow-wrap:anywhere]">{{ item.detail }}</pre>
         {% endif %}
       </li>
       {% endfor %}

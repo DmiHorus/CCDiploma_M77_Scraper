@@ -63,9 +63,9 @@
   <section class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 shadow-sm">
     <h2 class="text-sm font-semibold mb-4">Рендеринг</h2>
     <div class="grid sm:grid-cols-2 gap-4">
-      <div>
+      <div class="min-w-0">
         <p class="text-[11px] text-[var(--text-faint)]">CSS-шаблон</p>
-        <p class="text-sm text-[var(--text-muted)]">{{ core.output.css_template }}</p>
+        <p class="text-sm font-mono break-all text-[var(--text-muted)]">{{ core.output.css_template }}</p>
       </div>
       <div>
         <p class="text-[11px] text-[var(--text-faint)]">Размер страницы PDF</p>

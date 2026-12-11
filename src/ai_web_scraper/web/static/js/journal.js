@@ -1,4 +1,4 @@
-import { $, $$, copyToClipboard } from "./util.js";
+import { $, $$, copyToClipboard, pluralizeRu } from "./util.js";
 
 export function initJournal() {
   const journalList = $("[data-journal-list]");
@@ -11,7 +11,7 @@ export function initJournal() {
         if (!entry.hidden) shown += 1;
       });
       const count = $("[data-journal-count]");
-      if (count) count.textContent = `${shown} записей`;
+      if (count) count.textContent = pluralizeRu(shown, "запись", "записи", "записей");
     });
     journalList.addEventListener("click", async (event) => {
       const button = event.target.closest("[data-journal-copy]");

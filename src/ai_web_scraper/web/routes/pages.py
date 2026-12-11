@@ -281,18 +281,25 @@ def format_eta_ru(seconds: float) -> str:
     return _plural_ru(minutes, "минута", "минуты", "минут")
 
 
-def page_summary(job) -> dict:
-    """Page counter and a simple time-left estimate for the progress card."""
+def page_summary(job, remaining_count: int | None = None) -> dict:
+    """Page counter and a simple time-left estimate for the progress card.
+
+    The counter follows what is really on disk (total minus remaining) so it
+    agrees with the page list after a resume; the time estimate uses the speed
+    of this run only (``pages_completed`` counts pages finished in this run).
+    """
     total = len(job.urls or [])
     extra = job.extra or {}
-    done = extra.get("pages_completed")
-    done = min(int(done), total) if isinstance(done, int) else 0
+    run_done = extra.get("pages_completed")
+    run_done = max(int(run_done), 0) if isinstance(run_done, int) else 0
+    done = total - remaining_count if remaining_count is not None else min(run_done, total)
+    done = max(0, min(done, total))
     active = job.status in {JobStatus.RUNNING, JobStatus.AWAITING_CREDENTIALS}
     eta = None
-    if job.status == JobStatus.RUNNING and done >= 1 and done < total and job.started_at:
+    if job.status == JobStatus.RUNNING and run_done >= 1 and done < total and job.started_at:
         started = job.started_at if job.started_at.tzinfo else job.started_at.replace(tzinfo=UTC)
         elapsed = (datetime.now(UTC) - started).total_seconds()
-        eta = format_eta_ru(elapsed / done * (total - done))
+        eta = format_eta_ru(elapsed / run_done * (total - done))
     return {
         "total": total,
         "done": done,
@@ -332,7 +339,7 @@ def progress_context(service, job) -> dict:
         "remaining_count": len(remaining),
         "completed_count": len(job.urls) - len(remaining),
         "error_count": len(errors),
-        "page_summary": page_summary(job),
+        "page_summary": page_summary(job, len(remaining)),
         "queued_behind": job.status == JobStatus.PENDING and behind not in (None, job.id),
         "live_activity": live_activity(job),
     }

@@ -387,7 +387,7 @@ def test_journal_filters_by_source_and_links_to_job(ui, live) -> None:
     expect(visible).to_have_count(1)
     expect(visible.first).to_contain_text("Ошибка задачи")
     expect(visible.first.locator("a[href='/jobs/job-123']")).to_be_visible()
-    expect(page.locator("[data-journal-count]")).to_have_text("1 записей")
+    expect(page.locator("[data-journal-count]")).to_have_text("1 запись")
     page.select_option("[data-journal-source]", "")
     expect(visible).to_have_count(total)
     ui.assert_clean()
@@ -396,4 +396,31 @@ def test_journal_filters_by_source_and_links_to_job(ui, live) -> None:
 def test_settings_explain_defaults_scope(ui, live) -> None:
     ui.page.goto(f"{live.url}/settings", wait_until="networkidle")
     expect(ui.page.get_by_text("Значения по умолчанию для новых проектов")).to_be_visible()
+    ui.assert_clean()
+
+
+def test_page_counter_agrees_with_page_list_after_resume(ui, live, tmp_path) -> None:
+    # pages_completed restarts at 0 on resume; the counter must still follow the disk.
+    job = _seed_job(live, tmp_path, "Resumed Counter", JobStatus.RUNNING, pages_completed=0)
+    job.current_url = URLS[1]
+    live.service.store.save(job)
+    write_lesson(output_root(job), slug="01-intro")
+    page = ui.page
+    page.goto(f"{live.url}/jobs/{job.id}?progress=1", wait_until="networkidle")
+    expect(page.locator("[data-page-counter]")).to_contain_text(f"Страница 2 из {len(URLS)}")
+    expect(page.locator("[data-page-list] summary")).to_contain_text(f"готово 1 из {len(URLS)}")
+    ui.assert_clean()
+
+
+def test_no_horizontal_overflow_on_any_screen(ui, live, tmp_path) -> None:
+    done = _seed_job(live, tmp_path, "Overflow Check", JobStatus.COMPLETED)
+    write_lesson(output_root(done), slug="01-intro")
+    live.service.journal.record("Очень длинная ошибка " + "x" * 300, source="ui")
+    page = ui.page
+    for width in (1280, 390):
+        page.set_viewport_size({"width": width, "height": 900})
+        for path in ("/", "/settings", "/journal", f"/jobs/{done.id}", f"/jobs/{done.id}?progress=1"):
+            page.goto(f"{live.url}{path}", wait_until="networkidle")
+            overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+            assert overflow <= 1, f"{path} overflows by {overflow}px at {width}px"
     ui.assert_clean()

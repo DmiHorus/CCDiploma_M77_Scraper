@@ -27,6 +27,7 @@ def test_progress_card_shows_page_counter_and_eta(tmp_path: Path) -> None:
         job.started_at = datetime.now(UTC) - timedelta(seconds=300)
         job.extra["pages_completed"] = 1
         service.store.save(job)
+        write_lesson(output_root(job), slug="01-intro")  # page 1 is really on disk
         with TestClient(app) as client:
             html = client.get(f"/jobs/{job.id}/partials/progress").text
         assert "data-page-counter" in html
