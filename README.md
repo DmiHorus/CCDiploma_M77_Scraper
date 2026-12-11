@@ -189,3 +189,7 @@ uv run pytest -m "not browser"   # без браузерных тестов
 - Видео/аудио не попадают в Markdown и PDF.
 - Web UI слушает только localhost и не является multi-user API.
 - «Нет предупреждений» ≠ полная копия экрана в браузере: оболочка LMS срезается намеренно, часть картинок может быть пропущена по таймауту.
+
+## Лицензия
+
+[MIT](LICENSE) © 2026 Dmitry Gorbachev. Шрифты Inter и JetBrains Mono в `web/static/fonts/` распространяются по SIL OFL 1.1.

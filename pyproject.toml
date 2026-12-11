@@ -1,8 +1,11 @@
 [project]
 name = "ai-web-scraper"
 version = "0.1.0"
-description = "Local educational web scraper: URL → Markdown + PDF"
+description = "Local educational web scraper: lesson URLs → HTML, JSON, Markdown and PDF (CLI and local web UI)"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Dmitry Gorbachev" }]
 requires-python = ">=3.12"
 dependencies = [
     "beautifulsoup4>=4.12",
