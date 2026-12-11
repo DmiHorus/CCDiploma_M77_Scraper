@@ -276,3 +276,7 @@ def is_widget_json(text: str) -> bool:
 
 CHROME_PHRASES = {normalize_heading(item) for item in CHROME_PHRASES}
 
+
+def squash_whitespace(text: str) -> str:
+    lines = [" ".join(line.split()) for line in text.split("\n")]
+    return "\n".join(line for line in lines if line).strip()

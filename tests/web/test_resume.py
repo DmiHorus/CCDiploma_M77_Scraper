@@ -36,8 +36,7 @@ def test_recover_orphans_marks_crashed_jobs_interrupted(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    service = make_service(tmp_path, fake_scrape)
-    service.store = store
+    service = make_service(tmp_path, fake_scrape, store=store)
     try:
         recovered = service.recover_orphaned_jobs(auto_resume=False)
         assert len(recovered) == 1

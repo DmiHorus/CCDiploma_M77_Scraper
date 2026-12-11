@@ -85,7 +85,7 @@ def test_preset_credentials_skip_the_login_pause(tmp_path: Path) -> None:
         job = wait_job(service, job.id)
         assert job.status == JobStatus.COMPLETED
         assert seen["value"] == Credentials(username="bob", password="secret")
-        assert job.id not in service._preset_credentials
+        assert job.id not in service.runner.preset_credentials
         dumped = job.model_dump_json()
         assert "secret" not in dumped
         assert "bob" not in dumped

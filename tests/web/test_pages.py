@@ -178,7 +178,7 @@ def test_sidebar_lists_each_project_once(tmp_path: Path) -> None:
             assert 'data-sidebar-project="PE_F2"' in html
             names = service.sidebar_projects()
             assert [item["name"] for item in names] == ["CC1", "PE_F2"]
-            service._write_open_projects({})
+            service.projects._write_open_projects({})
             assert service.sidebar_projects() == []
             empty = client.get("/").text
             assert "Пока нет проектов" in empty

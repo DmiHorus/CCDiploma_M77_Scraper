@@ -140,27 +140,27 @@ def test_whole_project_progress_does_not_reset_on_later_pages(tmp_path: Path) ->
         )
         stages = stages_for_options(job.options)
         assert "PDF" not in stages
-        service._on_stage(job.id, "FETCH", "info", "Загрузка", StageInfo(url="https://example.com/a"))
+        service.runner.on_stage(job.id, "FETCH", "info", "Загрузка", StageInfo(url="https://example.com/a"))
         first = service.require_job(job.id).progress
-        service._on_stage(job.id, "DONE", "info", "page-a", PAGE_DONE)
+        service.runner.on_stage(job.id, "DONE", "info", "page-a", PAGE_DONE)
         after_first = service.require_job(job.id).progress
-        service._on_stage(job.id, "FETCH", "info", "Загрузка", StageInfo(url="https://example.com/b"))
+        service.runner.on_stage(job.id, "FETCH", "info", "Загрузка", StageInfo(url="https://example.com/b"))
         second_fetch = service.require_job(job.id).progress
         assert first < after_first
         assert after_first == 50
         assert second_fetch >= after_first
-        service._on_stage(job.id, "DONE", "info", "page-b", PAGE_DONE)
+        service.runner.on_stage(job.id, "DONE", "info", "page-b", PAGE_DONE)
         assert service.require_job(job.id).progress >= 99 or service.require_job(job.id).progress == 99
         job_media = service.create_job(
             ["https://example.com/only"],
             str(tmp_path / "out2"),
             options=JobOptions(project_name="Media Progress", save_pdf=False, ocr="off", vision="off"),
         )
-        service._on_stage(job_media.id, "MEDIA", "info", "0/10 images", media(0, 10))
+        service.runner.on_stage(job_media.id, "MEDIA", "info", "0/10 images", media(0, 10))
         start = service.require_job(job_media.id).progress
-        service._on_stage(job_media.id, "MEDIA", "info", "5/10 images", media(5, 10))
+        service.runner.on_stage(job_media.id, "MEDIA", "info", "5/10 images", media(5, 10))
         mid = service.require_job(job_media.id).progress
-        service._on_stage(job_media.id, "MEDIA", "info", "10/10 images", media(10, 10))
+        service.runner.on_stage(job_media.id, "MEDIA", "info", "10/10 images", media(10, 10))
         end = service.require_job(job_media.id).progress
         assert start < mid < end
         job_url = service.create_job(
@@ -168,16 +168,16 @@ def test_whole_project_progress_does_not_reset_on_later_pages(tmp_path: Path) ->
             str(tmp_path / "out3"),
             options=JobOptions(project_name="Keep Lesson URL", save_pdf=False, ocr="off", vision="off"),
         )
-        service._on_stage(
+        service.runner.on_stage(
             job_url.id, "FETCH", "info", "Загрузка", StageInfo(url="https://example.com/lesson")
         )
-        service._on_stage(
+        service.runner.on_stage(
             job_url.id,
             "MEDIA",
             "warning",
             "failed to download https://storage.example.com/image-1: таймаут загрузки изображения (12 с)",
         )
-        service._on_stage(job_url.id, "MEDIA", "info", "2/28 images", media(2, 28))
+        service.runner.on_stage(job_url.id, "MEDIA", "info", "2/28 images", media(2, 28))
         kept = service.require_job(job_url.id)
         assert kept.current_url == "https://example.com/lesson"
         assert kept.extra.get("media_progress") == "2/28"
@@ -186,15 +186,15 @@ def test_whole_project_progress_does_not_reset_on_later_pages(tmp_path: Path) ->
             str(tmp_path / "out4"),
             options=JobOptions(project_name="Vision Progress", save_pdf=False, ocr="off", vision="on"),
         )
-        service._on_stage(job_vision.id, "VISION", "info", "Найдено изображений для ИИ: 2.")
-        service._on_stage(
+        service.runner.on_stage(job_vision.id, "VISION", "info", "Найдено изображений для ИИ: 2.")
+        service.runner.on_stage(
             job_vision.id,
             "VISION",
             "info",
             "Модель не найдена локально. Начинается загрузка весов — это может занять много времени.",
         )
         before = service.require_job(job_vision.id).progress
-        service._on_stage(
+        service.runner.on_stage(
             job_vision.id,
             "VISION",
             "info",
@@ -204,7 +204,7 @@ def test_whole_project_progress_does_not_reset_on_later_pages(tmp_path: Path) ->
         mid_job = service.require_job(job_vision.id)
         mid = mid_job.progress
         assert "40%" in (mid_job.extra.get("vision_status") or "")
-        service._on_stage(
+        service.runner.on_stage(
             job_vision.id, "VISION", "info", "Анализ схем 1/2", StageInfo(EventKind.VISION_ANALYZE, 1, 2)
         )
         after = service.require_job(job_vision.id).progress
@@ -264,7 +264,7 @@ def test_one_page_error_does_not_emit_job_failed(tmp_path: Path) -> None:
             str(tmp_path / "out"),
             options=JobOptions(project_name="Keep Going"),
         )
-        service._on_stage(job.id, "DONE", "error", "Страница 1/2: Playwright timeout", PAGE_DONE)
+        service.runner.on_stage(job.id, "DONE", "error", "Страница 1/2: Playwright timeout", PAGE_DONE)
         stored = service.require_job(job.id)
         assert stored.errors
         assert stored.status != JobStatus.FAILED
@@ -408,6 +408,6 @@ def test_close_project_cancels_jobs_and_drops_sidebar(tmp_path: Path) -> None:
         assert job.id in closed["cancelled"]
         assert service.require_job(job.id).status == JobStatus.CANCELLED
         assert service.sidebar_projects() == []
-        assert "Live" not in service._read_project_catalog()
+        assert "Live" not in service.projects._read_project_catalog()
     finally:
         service.shutdown()

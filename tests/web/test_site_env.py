@@ -49,6 +49,6 @@ def test_create_job_reuses_env_credentials_when_form_is_empty(tmp_path: Path) ->
             str(tmp_path / "out"),
             options=JobOptions(project_name="Course"),
         )
-        assert service._preset_credentials[job.id] == Credentials(username="alice", password="hunter2")
+        assert service.runner.preset_credentials[job.id] == Credentials(username="alice", password="hunter2")
     finally:
         service.shutdown()

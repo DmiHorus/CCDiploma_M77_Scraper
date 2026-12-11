@@ -90,11 +90,11 @@ async def fake_scrape(urls, config, dest, language="auto", cancel_event=None, **
     return [page]
 
 
-def make_service(tmp_path, scrape_fn):
+def make_service(tmp_path, scrape_fn, store=None):
     config = AppConfig()
     config.cache.directory = str(tmp_path / "cache")
     config.output.directory = str(tmp_path / "output")
-    store = JobStore(tmp_path / "cache" / "jobs.sqlite")
+    store = store or JobStore(tmp_path / "cache" / "jobs.sqlite")
     return ApplicationService(config, store=store, scrape_fn=scrape_fn, env_path=tmp_path / ".env")
 
 

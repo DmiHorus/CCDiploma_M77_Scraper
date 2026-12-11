@@ -19,6 +19,9 @@ class JobStatus(StrEnum):
     INTERRUPTED = "INTERRUPTED"
 
 
+ACTIVE_STATUSES = {JobStatus.PENDING, JobStatus.RUNNING, JobStatus.AWAITING_CREDENTIALS}
+
+
 class JobOptions(BaseModel):
     browser: Literal["auto", "always", "never"] = "auto"
     ocr: Literal["auto", "on", "off"] = "auto"
