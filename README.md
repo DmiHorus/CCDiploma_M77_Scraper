@@ -158,7 +158,10 @@ output/lesson-1/
 ```bash
 uv run pytest
 uv run pytest tests/web
+uv run pytest -m "not browser"   # без браузерных тестов
 ```
+
+Браузерные UI-тесты (`tests/web/test_ui_playwright.py`, маркер `browser`) идут в headless Chromium и пропускаются, если он не установлен: `uv run playwright install chromium`. На macOS для PDF-тестов WeasyPrint может понадобиться `brew install pango` и `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib`.
 
 ## Проверка GUI
 

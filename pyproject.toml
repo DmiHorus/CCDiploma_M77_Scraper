@@ -61,6 +61,7 @@ build-backend = "uv_build"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+markers = ["browser: Playwright/Chromium UI scenarios (skipped when Chromium is not installed)"]
 pythonpath = ["src", "."]
 
 [tool.uv]
