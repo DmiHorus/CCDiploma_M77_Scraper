@@ -35,7 +35,7 @@ uv run ai-scraper ui --port 8765 --no-open
 
 Стиль UI: токены темы (тёмная по умолчанию и светлая, акцент indigo→cyan) заданы в `src/ai_web_scraper/web/static/css/app.css`. Новые экраны должны переиспользовать эти токены, а не вводить параллельную палитру.
 
-UI работает без интернета: шрифты (Inter, JetBrains Mono; лицензия SIL OFL) лежат в `web/static/fonts/`, а утилитарные классы Tailwind 3.4 собраны заранее в `web/static/css/tailwind.css`. После добавления новых Tailwind-классов в шаблоны или `app.js` пересоберите файл: скачайте [standalone CLI v3.4.17](https://github.com/tailwindlabs/tailwindcss/releases/tag/v3.4.17) (node не нужен) и выполните `TAILWIND_BIN=/путь/к/tailwindcss tools/tailwind/build.sh`.
+UI работает без интернета: шрифты (Inter, JetBrains Mono; лицензия SIL OFL) лежат в `web/static/fonts/`, а утилитарные классы Tailwind 3.4 собраны заранее в `web/static/css/tailwind.css`. JavaScript интерфейса — ES-модули в `web/static/js/` (`main.js` — точка входа, по модулю на экран: `setup`, `job`, `workspace`, `settings`, `journal`, `sidebar`; общее — `util`, `notify`, `theme`), сборка не нужна. После добавления новых Tailwind-классов в шаблоны или JS-модули пересоберите файл: скачайте [standalone CLI v3.4.17](https://github.com/tailwindlabs/tailwindcss/releases/tag/v3.4.17) (node не нужен) и выполните `TAILWIND_BIN=/путь/к/tailwindcss tools/tailwind/build.sh`.
 
 ## Несколько страниц
 

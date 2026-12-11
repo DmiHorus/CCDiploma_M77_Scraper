@@ -4,7 +4,7 @@
 #      https://github.com/tailwindlabs/tailwindcss/releases/tag/v3.4.17
 #      and verify it against sha256sums.txt from the same release.
 #   2. TAILWIND_BIN=/path/to/tailwindcss tools/tailwind/build.sh
-# Run it after adding utility classes to templates or app.js.
+# Run it after adding utility classes to templates or JS modules.
 set -euo pipefail
 cd "$(dirname "$0")"
 : "${TAILWIND_BIN:?set TAILWIND_BIN to the tailwindcss standalone binary}"
