@@ -1,0 +1,85 @@
+{% set inspector = inspector|default({'image': None, 'images': [], 'job': {}}) %}
+
+{% if inspector.job %}
+<div class="flex flex-col gap-2 pb-3 border-b border-[var(--border)]">
+  <div>
+    <p class="text-[11px] text-[var(--text-faint)]">Адрес источника</p>
+    <p class="text-sm break-all text-[var(--text-muted)]">{{ inspector.job.source_url or '—' }}</p>
+  </div>
+  <div>
+    <p class="text-[11px] text-[var(--text-faint)]">Язык</p>
+    <p class="text-sm text-[var(--text-muted)]">{{ inspector.job.language or '—' }}</p>
+  </div>
+</div>
+{% endif %}
+
+{% if inspector.images %}
+<label class="field flex flex-col gap-1.5">
+  <span class="text-[11px] text-[var(--text-faint)]">Медиафайл</span>
+  <select data-asset class="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent transition">
+    {% for image in inspector.images %}
+    <option value="{{ image.id }}" {% if inspector.image and inspector.image.id == image.id %}selected{% endif %}>
+      {{ image.file or image.id }}
+    </option>
+    {% endfor %}
+  </select>
+</label>
+{% endif %}
+
+{% if inspector.image %}
+{% set image = inspector.image %}
+{% if image.file and job %}
+<img class="w-full rounded-lg border border-[var(--border)]" src="/api/jobs/{{ job.id }}/files/{{ image.file }}" alt="">
+{% endif %}
+
+<div>
+  <h3 class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-faint)] mb-1">Обработанное изображение</h3>
+  <p class="text-sm text-[var(--text-muted)] break-all">{{ image.file }}<br>{{ image.width }} × {{ image.height }}</p>
+  <p class="font-mono text-[11px] text-[var(--text-faint)] break-all mt-1">{{ image.sha256 }}</p>
+</div>
+
+<div>
+  <h3 class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-faint)] mb-1">Оригинал</h3>
+  <p class="text-sm text-[var(--text-muted)] break-all">{{ image.source_url or '—' }}</p>
+  <p class="text-sm text-[var(--text-muted)]">Имя файла: {{ image.original_filename or '—' }}</p>
+  <p class="text-sm text-[var(--text-muted)]">MIME-тип: {{ image.mime_type or '—' }}</p>
+  <p class="text-sm text-[var(--text-muted)]">Alt-текст: {{ image.original_alt or '—' }}</p>
+  <p class="text-sm text-[var(--text-muted)]">Подпись: {{ image.original_caption or '—' }}</p>
+  <p class="text-sm text-[var(--text-muted)]">Тип: {{ image.image_class or '—' }}</p>
+</div>
+
+<div>
+  <h3 class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-faint)] mb-1">OCR</h3>
+  {% if image.ocr %}
+  <p class="inline-flex items-center gap-1.5 text-sm text-[var(--ok)]">
+    <svg style="width:13px;height:13px" viewBox="0 0 24 24"><use href="#i-check-circle"/></svg>
+    {{ image.ocr.engine }}
+  </p>
+  <pre class="code-view text-xs text-[var(--text-muted)] bg-[var(--surface-2)] rounded-lg p-2.5 mt-1.5">{{ image.ocr.text }}</pre>
+  {% else %}
+  <p class="text-sm text-[var(--text-faint)]">Недоступно</p>
+  {% endif %}
+</div>
+
+<div>
+  <h3 class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-faint)] mb-1">Анализ ИИ</h3>
+  {% if image.ai %}
+  <p class="text-sm text-[var(--text-muted)] mb-1.5">{{ image.ai.model }}</p>
+  <div class="ai-callout p-3">
+    <p class="text-[10px] font-semibold uppercase tracking-wider text-[var(--ai)] mb-1">Описание от ИИ</p>
+    <p class="text-sm text-[var(--text-muted)]">{{ image.ai.description }}</p>
+  </div>
+  {% if image.ai.uncertainties %}
+  <ul class="mt-2 flex flex-col gap-0.5 text-xs text-[var(--text-faint)] list-disc list-inside">
+    {% for item in image.ai.uncertainties %}
+    <li>{{ item }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% else %}
+  <p class="text-sm text-[var(--text-faint)]">Недоступно</p>
+  {% endif %}
+</div>
+{% else %}
+<p class="text-sm text-[var(--text-faint)]">На этой странице нет медиафайлов.</p>
+{% endif %}

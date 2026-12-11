@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Learning Scraper{% endblock %}</title>
+<script>
+  (function () {
+    try {
+      var saved = localStorage.getItem('scraper-theme');
+      if (saved === 'light') document.documentElement.classList.add('theme-light');
+    } catch (e) {}
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+          mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+        },
+        keyframes: {
+          shimmer: { '0%': { backgroundPosition: '-400px 0' }, '100%': { backgroundPosition: '400px 0' } },
+          fadein: { '0%': { opacity: 0, transform: 'translateY(4px)' }, '100%': { opacity: 1, transform: 'translateY(0)' } },
+          pulseGlow: { '0%,100%': { opacity: 0.55 }, '50%': { opacity: 1 } },
+        },
+        animation: {
+          shimmer: 'shimmer 1.6s ease-in-out infinite',
+          fadein: 'fadein .3s ease-out both',
+          pulseglow: 'pulseGlow 2.2s ease-in-out infinite',
+        },
+      },
+    },
+  };
+</script>
+<link rel="stylesheet" href="/static/css/app.css?v=workspace-nav">
+</head>
+<body class="min-h-screen bg-[var(--bg)] text-[var(--text)] font-sans antialiased">
+<svg xmlns="http://www.w3.org/2000/svg" class="hidden">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2 2 7l10 5 10-5-10-5Zm0 8.5L4.4 7 12 3.5 19.6 7 12 10.5ZM2 12l10 5 10-5v5l-10 5-10-5v-5Z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 15V4m0 0 4 4m-4-4-4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V4h6v3m-8 0 1 13a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2l1-13"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m5 15 7-7 7 7"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path fill="none" stroke="currentColor" stroke-width="1.8" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.5-2-3.4-2.3.9a7.7 7.7 0 0 0-1.8-1L15 3.5h-4l-.3 2.5a7.7 7.7 0 0 0-1.8 1l-2.3-.9-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2 1.5 2 3.4 2.3-.9c.55.44 1.16.79 1.8 1l.3 2.5h4l.3-2.5c.64-.21 1.25-.56 1.8-1l2.3.9 2-3.4-2-1.5Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 3v2m0 14v2M4.2 4.2l1.4 1.4m12.8 12.8 1.4 1.4M3 12h2m14 0h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path fill="currentColor" d="M20.8 14.5A8.5 8.5 0 0 1 9.5 3.2a.6.6 0 0 0-.7-.9A9.7 9.7 0 1 0 21.7 15.2a.6.6 0 0 0-.9-.7Z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M9 9h10v10H9zM5 15V5h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m8.5 12.3 2.3 2.3 4.7-5"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 3 2 20h20L12 3Z"/><path fill="currentColor" d="M11 10h2v5h-2zM11 16h2v2h-2z"/></symbol>
+    <symbol id="i-x-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="m9 9 6 6m0-6-6 6"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path fill="currentColor" d="m11 2 1.6 4.4L17 8l-4.4 1.6L11 14l-1.6-4.4L5 8l4.4-1.6L11 2Zm7.5 8 .9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9.9-2.4Z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3.5 2"/></symbol>
+    <symbol id="i-trash-cache" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4h8v2m-9 0 1 14a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2l1-14"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15 6 9 12l6 6M9 12h12"/></symbol>
+    <symbol id="i-journal" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M6 4h12a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2V4Z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M8 4v14a2 2 0 0 1-2 2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M10 8h6M10 12h6M10 16h4"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="m6 6 12 12M18 6 6 18"/></symbol>
+  </defs>
+</svg>
+<div class="min-h-screen flex flex-col">
+  <header class="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)]/85 backdrop-blur supports-[backdrop-filter]:bg-[var(--bg)]/70">
+    <div class="mx-auto max-w-[1400px] px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <a href="/" class="flex items-center gap-2.5 shrink-0 group">
+        <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--accent)] to-[var(--cyan)] text-white shadow-[0_0_20px_var(--accent-glow)]">
+          <svg class="h-4.5 w-4.5" style="width:18px;height:18px" viewBox="0 0 24 24"><use href="#i-logo"/></svg>
+        </span>
+        <span class="font-semibold tracking-tight text-[15px] text-[var(--text)]">Learning Scraper</span>
+      </a>
+      <nav class="hidden sm:flex items-center gap-1 text-sm">
+        <a href="/" class="px-3 py-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] transition-colors">Название проекта</a>
+        <a href="/journal" class="px-3 py-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] transition-colors">Журнал</a>
+        <a href="/settings" class="px-3 py-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] transition-colors">Настройки</a>
+      </nav>
+      <div class="flex items-center gap-2">
+        <button type="button" id="theme-toggle" title="Переключить тему" aria-label="Переключить тему"
+          class="grid place-items-center h-9 w-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors">
+          <svg class="h-4.5 w-4.5 hidden theme-icon-sun" style="width:18px;height:18px" viewBox="0 0 24 24"><use href="#i-sun"/></svg>
+          <svg class="h-4.5 w-4.5 theme-icon-moon" style="width:18px;height:18px" viewBox="0 0 24 24"><use href="#i-moon"/></svg>
+        </button>
+        <a href="/settings" aria-label="Настройки" class="sm:hidden grid place-items-center h-9 w-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]">
+          <svg style="width:18px;height:18px" viewBox="0 0 24 24"><use href="#i-gear"/></svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <div class="mx-auto w-full max-w-[1400px] px-4 sm:px-6 pt-4">
+    {% set nav = nav|default({}) %}
+    <nav class="process-crumbs" aria-label="Этапы процесса">
+      {% if nav.setup_href %}
+      <a href="{{ nav.setup_href }}" class="process-crumb{% if nav.stage == 'setup' %} is-current{% endif %}">Состав</a>
+      {% else %}
+      <span class="process-crumb is-current">Состав</span>
+      {% endif %}
+      <span class="process-crumb-sep" aria-hidden="true">/</span>
+      {% if nav.process_href %}
+      <a href="{{ nav.process_href }}" class="process-crumb{% if nav.stage == 'process' %} is-current{% endif %}">Обработка</a>
+      {% else %}
+      <span class="process-crumb is-disabled">Обработка</span>
+      {% endif %}
+      <span class="process-crumb-sep" aria-hidden="true">/</span>
+      {% if nav.result_href %}
+      <a href="{{ nav.result_href }}" class="process-crumb{% if nav.stage == 'result' %} is-current{% endif %}">Результат</a>
+      {% else %}
+      <span class="process-crumb is-disabled">Результат</span>
+      {% endif %}
+    </nav>
+  </div>
+  <div class="mx-auto w-full max-w-[1400px] px-4 sm:px-6 flex-1 flex flex-col lg:flex-row gap-6 py-4">
+    <aside class="lg:w-64 shrink-0" aria-label="Проекты">
+      <div class="lg:sticky lg:top-24">
+        <h2 class="px-1 pb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-faint)]">Проекты</h2>
+        <ul id="project-list" class="flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-visible pb-2 lg:pb-0 -mx-1 px-1" data-active-project="{{ active_project or '' }}">
+          {% for item in projects|default([]) %}
+          {% set done = item.status in ['COMPLETED', 'COMPLETED_WITH_WARNINGS'] %}
+          {% set is_active = (active_project or '') == item.name %}
+          <li class="shrink-0 lg:shrink">
+            <div class="sidebar-project{% if is_active %} is-active{% endif %}{% if item.status == 'COMPLETED' %} is-done{% elif item.status == 'COMPLETED_WITH_WARNINGS' %} is-done-warn{% endif %}">
+              <a href="{% if nav.stage == 'setup' or not item.job_id %}/?project={{ item.name|urlencode }}{% elif done %}/jobs/{{ item.job_id }}{% else %}/jobs/{{ item.job_id }}{% endif %}"
+                data-sidebar-project="{{ item.name }}" data-sidebar-status="{{ item.status }}" data-sidebar-job="{{ item.job_id or '' }}"
+                class="sidebar-project-link">
+                <span class="status-dot status-{{ item.status|lower }} sidebar-project-mark"></span>
+                <span class="sidebar-project-name truncate">{{ item.name }}</span>
+              </a>
+              <button type="button" class="sidebar-project-close" data-close-project="{{ item.name }}" title="Закрыть проект" aria-label="Закрыть проект {{ item.name }}">
+                <svg style="width:12px;height:12px" viewBox="0 0 24 24"><use href="#i-x"/></svg>
+              </button>
+            </div>
+          </li>
+          {% else %}
+          <li data-empty-projects class="text-sm text-[var(--text-faint)] px-1">Пока нет проектов</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </aside>
+    <main class="flex-1 min-w-0 animate-fadein">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+<script src="/static/js/app.js?v=select-project-name" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="80" viewBox="0 0 240 80">
+  <rect width="240" height="80" fill="#f4f4f4"/>
+  <text x="20" y="45" font-size="18">FastAPI</text>
+  <text x="130" y="45" font-size="18">Langflow</text>
+</svg>

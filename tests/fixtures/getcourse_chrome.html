@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><title>PEl06. Обертка и интерфейс: FastAPI + Telegram/Web</title></head>
+<body>
+  <div id="gcAccountUserMenu" class="with-profile-image">
+    <div class="gc-page-nav-items-menu">
+      <a class="item openinapp-link" href="/pl/chatium/control/app-link?url=https%3A%2F%2Funiversity.example%2Flesson">Открыть в приложении</a>
+      <a class="toggler-item">Действия</a>
+    </div>
+    <div class="gc-account-leftbar">
+      <a href="javascript:void(0)" class="toggle-link"><img src="/public/img/bars.svg" width="35" alt=""></a>
+    </div>
+    <ul class="gc-account-user-menu">
+      <li><a href="javascript:void(0)" title="Профиль"><img class="menu-item-icon" src="/public/img/service/profile.png"></a></li>
+      <li><a href="javascript:void(0)" title="Поиск"><span class="notify-count">1</span></a></li>
+      <li><a href="javascript:void(0)" title="Обучение"><span class="notify-count">135</span></a></li>
+    </ul>
+  </div>
+  <div class="standard-page-content">
+    <div class="header_block">
+      <div class="header-top">
+        <div class="logo-wrapper">
+          <img src="https://cdn.example/logo.svg" alt="logo">
+        </div>
+        <a href="/cms/system/contact" class="btn btn_top">
+          <img src="https://cdn.example/support.svg" alt="logo"><span>Написать в тех. поддержку</span>
+        </a>
+      </div>
+      <div class="header_lesson">
+        <div class="header_breadcrumbs">
+          <a href="/teach/control/stream/index">Список тренингов</a>
+        </div>
+        <h2 class="lesson-title-value">PEl06. Обертка и интерфейс: FastAPI + Telegram/Web</h2>
+        <div class="row lesson-navigation">
+          <table>
+            <tr>
+              <td><a href="/lesson/prev">Предыдущий урок</a></td>
+              <td>6 из 7 уроков Есть задание</td>
+              <td><a href="/lesson/next">Следующий урок</a></td>
+            </tr>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="modal-block-content">
+      <div class="f-text">
+        <div class="f-header">1. Что такое FastAPI</div>
+        <details>
+          <summary>Введение</summary>
+          <p>FastAPI нужен как обертка вокруг агента, которая превращает его в сервис с единой точкой входа.</p>
+          <ol start="1"><li>Подключение агента через FastAPI.</li></ol>
+          <ol start="2"><li>Подсоединение агента к интерфейсу.</li></ol>
+        </details>
+        <pre><code class="language-python">from fastapi import FastAPI
+app = FastAPI()</code></pre>
+        <p>Все клиенты обращаются к агенту через стандартизированный API и не ходят напрямую в Langflow.</p>
+        <iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ" title="Lesson video"></iframe>
+      </div>
+    </div>
+    <div class="lt-block lt-view lesson-feedback-block-1 lt-lesson-feedback-block">
+      <p>Обратная связь по уроку (не обязательно)</p>
+      <p>Отзыв принят, спасибо!</p>
+      <button>Закрыть</button>
+    </div>
+  </div>
+  <div id="nav-duplicate-container-auto">
+    <div class="nav-buttons-container">
+      <a class="nav-button prev" href="/lesson/prev">Предыдущий урок</a>
+      <a class="nav-button next" href="/lesson/next">Следующий урок</a>
+    </div>
+  </div>
+</body>
+</html>

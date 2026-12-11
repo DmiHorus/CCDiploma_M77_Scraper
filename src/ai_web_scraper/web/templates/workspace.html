@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ job.title or 'Документ' }} — Learning Scraper{% endblock %}
+{% block content %}
+<section data-workspace data-job-id="{{ job.id }}" data-document-id="{{ selected }}" class="flex flex-col gap-5">
+  <header class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <button type="button" data-back data-back-fallback="/?restore=1" class="mb-3 inline-flex items-center gap-1.5 text-sm text-[var(--text-muted)] hover:text-[var(--text)] transition-colors">
+        <svg style="width:16px;height:16px" viewBox="0 0 24 24"><use href="#i-back"/></svg>
+        Назад
+      </button>
+      <h1 class="text-2xl font-bold tracking-tight">{{ job.title or job.id }}</h1>
+      <p class="mt-1 inline-flex items-center gap-1.5 text-sm {% if job.status.value == 'COMPLETED_WITH_WARNINGS' %}text-[var(--warn)]{% else %}text-[var(--ok)]{% endif %}">
+        <svg style="width:15px;height:15px" viewBox="0 0 24 24">
+          <use href="{% if job.status.value == 'COMPLETED_WITH_WARNINGS' %}#i-warn{% else %}#i-check-circle{% endif %}"/>
+        </svg>
+        {% if job.status.value == 'COMPLETED_WITH_WARNINGS' %}Обработка завершена с предупреждениями{% else %}Обработка завершена{% endif %}
+      </p>
+      {% if job.options.project_name %}
+      <p class="mt-3">
+        <a href="/?project={{ job.options.project_name|urlencode }}" class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-sm text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors">
+          <svg style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#i-plus"/></svg>
+          Дополнить проект
+        </a>
+      </p>
+      {% endif %}
+    </div>
+  </header>
+  <div id="workspace-body">
+    <div class="grid gap-4 workspace-grid" style="grid-template-columns: 220px 1fr 280px;">
+      <div class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 h-40 skeleton animate-pulse"></div>
+      <div class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 h-96 skeleton animate-pulse"></div>
+      <div class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 h-96 skeleton animate-pulse"></div>
+    </div>
+  </div>
+</section>
+{% endblock %}

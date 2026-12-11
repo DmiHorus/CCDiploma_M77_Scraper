@@ -1,0 +1,317 @@
+from __future__ import annotations
+
+import json
+import re
+from datetime import UTC, datetime
+from urllib.parse import quote
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import HTMLResponse
+
+from ai_web_scraper.application.dto import JobStatus, output_root
+from ai_web_scraper.application.service import stages_for_options
+from ai_web_scraper.web.files import safe_under
+
+router = APIRouter()
+
+_STAGE_ACTIVITY = {
+    "FETCH": "Загрузка страницы",
+    "EXTRACT": "Разбор содержимого",
+    "MEDIA": "Скачивание изображений",
+    "OCR": "Распознавание текста на изображениях",
+    "VISION": "Описание диаграмм",
+    "BUILD": "Сборка документов",
+    "PDF": "Сборка PDF",
+    "DONE": "Сохранение результатов",
+    "AUTH": "Вход на сайт",
+}
+
+_DONE_STATUSES = {JobStatus.COMPLETED, JobStatus.COMPLETED_WITH_WARNINGS}
+
+
+def templates(request: Request):
+    return request.app.state.templates
+
+
+def render(request: Request, name: str, **context) -> HTMLResponse:
+    service = request.app.state.service
+    context.setdefault("jobs", service.recent_jobs())
+    context.setdefault("projects", service.sidebar_projects())
+    context.setdefault("nav", _nav_context(request, service, **context))
+    context.setdefault("active_project", context["nav"].get("project"))
+    return templates(request).TemplateResponse(request, name, context)
+
+
+def _nav_context(request: Request, service, **context) -> dict:
+    job = context.get("job")
+    stage = context.get("nav_stage") or "setup"
+    name = (context.get("nav_project") or request.query_params.get("project") or "").strip()
+    if job is not None:
+        name = (job.options.project_name or job.title or name or "").strip()
+    items = context.get("projects") or service.sidebar_projects()
+    match = next((item for item in items if item.get("name") == name), None)
+    crumb_source = match or (items[0] if items and not name else None)
+    job_id = job.id if job is not None else (match or crumb_source or {}).get("job_id")
+    status = job.status if job is not None else None
+    status_value = status.value if status is not None else (match or crumb_source or {}).get("status")
+    result_ready = status in _DONE_STATUSES or status_value in {"COMPLETED", "COMPLETED_WITH_WARNINGS"}
+    process_href = None
+    result_href = None
+    if job_id:
+        process_href = f"/jobs/{job_id}?progress=1" if result_ready else f"/jobs/{job_id}"
+        if result_ready:
+            result_href = f"/jobs/{job_id}"
+    return {
+        "stage": stage,
+        "project": name,
+        "job_id": job_id,
+        "result_ready": result_ready,
+        "setup_href": f"/?project={quote(name)}" if name else "/",
+        "process_href": process_href,
+        "result_href": result_href,
+    }
+
+
+@router.get("/", response_class=HTMLResponse)
+async def index(request: Request) -> HTMLResponse:
+    service = request.app.state.service
+    settings = service.load_ui_settings()
+    saved = service.site_credentials()
+    project = (request.query_params.get("project") or "").strip()
+    return render(
+        request,
+        "index.html",
+        jobs=service.recent_jobs(),
+        settings=settings,
+        dependencies=service.dependency_status(),
+        project_names=service.recent_project_names(),
+        site_username=saved.username if saved else "",
+        site_password=saved.password if saved else "",
+        interrupted_jobs=[
+            job for job in service.recent_jobs() if job.status == JobStatus.INTERRUPTED
+        ],
+        nav_stage="setup",
+        nav_project=project,
+    )
+
+
+@router.get("/journal", response_class=HTMLResponse)
+async def journal_page(request: Request) -> HTMLResponse:
+    service = request.app.state.service
+    return render(
+        request,
+        "journal.html",
+        jobs=service.recent_jobs(),
+        entries=service.journal.list_entries(limit=300),
+        nav_stage="other",
+    )
+
+
+@router.get("/settings", response_class=HTMLResponse)
+async def settings_page(request: Request) -> HTMLResponse:
+    service = request.app.state.service
+    return render(
+        request,
+        "settings.html",
+        settings=service.load_ui_settings(),
+        dependencies=service.dependency_status(),
+        jobs=service.recent_jobs(),
+        cache=service.cache_stats(),
+        core=service.config,
+        nav_stage="other",
+    )
+
+
+@router.get("/jobs/{job_id}", response_class=HTMLResponse)
+async def job_page(job_id: str, request: Request) -> HTMLResponse:
+    service = request.app.state.service
+    job = service.get_job(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Задача не найдена")
+    force_progress = request.query_params.get("progress") == "1"
+    if job.status in _DONE_STATUSES and not force_progress:
+        pages = job.pages or service.collect_pages(job)
+        selected = pages[0].id if pages else None
+        return render(
+            request,
+            "workspace.html",
+            job=job,
+            pages=pages,
+            selected=selected,
+            jobs=service.recent_jobs(),
+            nav_stage="result",
+        )
+    remaining = service.remaining_urls(job)
+    return render(
+        request,
+        "job.html",
+        job=job,
+        jobs=service.recent_jobs(),
+        stages=stages_for_options(job.options),
+        elapsed=_elapsed(job),
+        remaining_count=len(remaining),
+        completed_count=len(job.urls) - len(remaining),
+        live_activity=live_activity(job),
+        nav_stage="process",
+    )
+
+
+@router.get("/jobs/{job_id}/partials/progress", response_class=HTMLResponse)
+async def progress_partial(job_id: str, request: Request) -> HTMLResponse:
+    job = request.app.state.service.get_job(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Задача не найдена")
+    remaining = request.app.state.service.remaining_urls(job)
+    return render(
+        request,
+        "partials/progress.html",
+        job=job,
+        stages=stages_for_options(job.options),
+        elapsed=_elapsed(job),
+        remaining_count=len(remaining),
+        completed_count=len(job.urls) - len(remaining),
+        live_activity=live_activity(job),
+        nav_stage="process",
+    )
+
+
+@router.get("/jobs/{job_id}/partials/workspace", response_class=HTMLResponse)
+async def workspace_partial(
+    job_id: str,
+    request: Request,
+    document_id: str | None = None,
+    tab: str = "preview",
+    asset: str | None = None,
+) -> HTMLResponse:
+    service = request.app.state.service
+    job = service.get_job(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Задача не найдена")
+    pages = job.pages or service.collect_pages(job)
+    selected = document_id or (pages[0].id if pages else None)
+    markdown = source = ""
+    metadata: dict = {}
+    preview = ""
+    if selected:
+        root = output_root(job)
+        md_path = safe_under(root / "MD", f"{selected}.md")
+        src_path = safe_under(root / "HTML", f"{selected}.html")
+        meta_path = safe_under(root / "JSON", f"{selected}.json")
+        markdown = md_path.read_text(encoding="utf-8") if md_path.is_file() else ""
+        source = src_path.read_text(encoding="utf-8") if src_path.is_file() else ""
+        metadata = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else {}
+        html = service.preview_html(markdown)
+        preview = _rewrite_media(html, job.id)
+    inspector = _inspector_payload(metadata, asset)
+    return render(
+        request,
+        "partials/workspace_body.html",
+        job=job,
+        pages=pages,
+        selected=selected,
+        tab=tab,
+        preview=preview,
+        markdown=markdown,
+        source=source,
+        metadata=metadata,
+        inspector=inspector,
+        asset=asset,
+        nav_stage="result",
+    )
+
+
+def _plural_ru(count: int, one: str, few: str, many: str) -> str:
+    mod10 = count % 10
+    mod100 = count % 100
+    if mod10 == 1 and mod100 != 11:
+        word = one
+    elif mod10 in {2, 3, 4} and mod100 not in {12, 13, 14}:
+        word = few
+    else:
+        word = many
+    return f"{count} {word}"
+
+
+def format_elapsed_ru(seconds: int) -> str:
+    total = max(0, int(seconds))
+    minutes, rest = divmod(total, 60)
+    if minutes == 0:
+        return _plural_ru(rest, "секунда", "секунды", "секунд")
+    return (
+        f"{_plural_ru(minutes, 'минута', 'минуты', 'минут')} "
+        f"{_plural_ru(rest, 'секунда', 'секунды', 'секунд')}"
+    )
+
+
+def live_activity(job) -> str:
+    status = job.status
+    if status == JobStatus.PENDING:
+        return "В очереди — ожидание свободного слота"
+    if status == JobStatus.AWAITING_CREDENTIALS:
+        return "Ожидание входа на сайт"
+    if status == JobStatus.INTERRUPTED:
+        return "Обработка прервана, можно продолжить"
+    if status == JobStatus.CANCELLED:
+        return "Задача отменена"
+    if status == JobStatus.FAILED:
+        return "Обработка завершилась с ошибкой"
+    if status in _DONE_STATUSES:
+        return "Обработка завершена"
+    extra = job.extra or {}
+    media = extra.get("media_progress") or ""
+    activity = extra.get("vision_status") or extra.get("activity") or ""
+    stage = job.current_stage or ""
+    stage_text = _STAGE_ACTIVITY.get(stage, "")
+    parts: list[str] = []
+    if stage_text:
+        parts.append(stage_text)
+    if media and (stage == "MEDIA" or "image" in str(activity).lower()):
+        parts.append(f"изображения {media}")
+    elif activity and activity not in parts:
+        parts.append(str(activity))
+    total = len(job.urls or [])
+    done = extra.get("pages_completed")
+    if isinstance(done, int) and total:
+        current = min(done + 1, total) if status == JobStatus.RUNNING else min(done, total)
+        parts.append(f"страница {current} из {total}")
+    return " · ".join(parts) if parts else "Идёт обработка"
+
+
+def _elapsed(job) -> str:
+    if not job.started_at:
+        return "—"
+    end = job.finished_at or datetime.now(UTC)
+    started = job.started_at
+    if started.tzinfo is None:
+        started = started.replace(tzinfo=UTC)
+    if end.tzinfo is None:
+        end = end.replace(tzinfo=UTC)
+    return format_elapsed_ru(int((end - started).total_seconds()))
+
+
+def _rewrite_media(html: str, job_id: str) -> str:
+    prefix = f"/api/jobs/{job_id}/files/"
+
+    def repl(match: re.Match[str]) -> str:
+        src = match.group(1)
+        if src.startswith(("http://", "https://", "/", "data:")):
+            return match.group(0)
+        cleaned = src[3:] if src.startswith("../") else src
+        return f'src="{prefix}{cleaned}"'
+
+    return re.sub(r'src="([^"]+)"', repl, html)
+
+
+def _inspector_payload(metadata: dict, asset_id: str | None) -> dict | None:
+    images = metadata.get("images") or []
+    if not images:
+        return {"job": metadata, "image": None, "images": []}
+    chosen = None
+    if asset_id:
+        chosen = next(
+            (item for item in images if item.get("id") == asset_id or item.get("file") == asset_id),
+            None,
+        )
+    if chosen is None:
+        chosen = images[0]
+    return {"job": metadata, "image": chosen, "images": images}

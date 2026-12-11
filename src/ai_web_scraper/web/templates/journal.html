@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Журнал ошибок — Learning Scraper{% endblock %}
+{% block content %}
+<div class="max-w-3xl mx-auto flex flex-col gap-6">
+  <div>
+    <button type="button" data-back data-back-fallback="/" class="mb-3 inline-flex items-center gap-1.5 text-sm text-[var(--text-muted)] hover:text-[var(--text)] transition-colors">
+      <svg style="width:16px;height:16px" viewBox="0 0 24 24"><use href="#i-back"/></svg>
+      Назад
+    </button>
+    <h1 class="text-2xl font-bold tracking-tight">Журнал ошибок</h1>
+    <p class="mt-1 text-sm text-[var(--text-muted)]">Все ошибки приложения: запуск задач, обработка, диалоги и интерфейс.</p>
+  </div>
+
+  <section class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 shadow-sm">
+    {% if entries %}
+    <ul class="flex flex-col divide-y divide-[var(--border)]">
+      {% for item in entries %}
+      <li class="py-3 first:pt-0 last:pb-0">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <p class="text-sm font-medium text-[var(--fail)]">{{ item.message }}</p>
+          <p class="text-xs font-mono text-[var(--text-faint)]">{{ item.ts }}</p>
+        </div>
+        <p class="mt-1 text-xs text-[var(--text-muted)]">
+          источник: {{ item.source }}
+          {% if item.path %} · {{ item.path }}{% endif %}
+          {% if item.job_id %} · задача {{ item.job_id }}{% endif %}
+        </p>
+        {% if item.detail %}
+        <pre class="mt-2 text-xs font-mono text-[var(--text-faint)] whitespace-pre-wrap">{{ item.detail }}</pre>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-sm text-[var(--text-faint)]">Пока нет записанных ошибок.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,24 @@
+# Сессии и cookies — не публиковать
+zerocoder-state.json
+*state.json
+*.env
+.env*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+
+# Данные и кэш
+.cache/
+output/
+
+# macOS
+.DS_Store
+
+# Список уроков курса — локально
+urls.txt

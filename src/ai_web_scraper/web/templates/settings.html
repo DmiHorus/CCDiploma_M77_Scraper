@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Настройки — Learning Scraper{% endblock %}
+{% block content %}
+<div class="max-w-3xl mx-auto flex flex-col gap-6">
+  <div>
+    <button type="button" data-back data-back-fallback="/" class="mb-3 inline-flex items-center gap-1.5 text-sm text-[var(--text-muted)] hover:text-[var(--text)] transition-colors">
+      <svg style="width:16px;height:16px" viewBox="0 0 24 24"><use href="#i-back"/></svg>
+      Назад
+    </button>
+    <h1 class="text-2xl font-bold tracking-tight">Настройки</h1>
+  </div>
+
+  <section class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 shadow-sm">
+    <h2 class="text-sm font-semibold mb-4">Зависимости</h2>
+    <ul class="flex flex-col gap-3">
+      {% for item in dependencies %}
+      <li class="flex items-start gap-3">
+        <span class="mt-0.5 grid place-items-center h-5 w-5 rounded-full shrink-0
+          {% if item.status == 'ready' %}bg-[var(--ok-soft)] text-[var(--ok)]{% else %}bg-[var(--fail-soft)] text-[var(--fail)]{% endif %}">
+          <svg style="width:12px;height:12px" viewBox="0 0 24 24"><use href="{% if item.status == 'ready' %}#i-check{% else %}#i-x-circle{% endif %}"/></svg>
+        </span>
+        <div class="min-w-0">
+          <p class="text-sm font-medium">{{ item.name }}
+            <span class="ml-1 text-xs font-normal {% if item.status == 'ready' %}text-[var(--ok)]{% else %}text-[var(--fail)]{% endif %}">
+              {% if item.status == 'ready' %}Готово{% else %}Недоступно{% endif %}
+            </span>
+          </p>
+          <p class="text-xs text-[var(--text-faint)]">{{ item.detail }}</p>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 shadow-sm">
+    <h2 class="text-sm font-semibold mb-4">Хранилище</h2>
+    <div class="grid sm:grid-cols-2 gap-4 mb-4">
+      <div>
+        <p class="text-[11px] text-[var(--text-faint)]">Папка кэша</p>
+        <p class="text-sm font-mono break-all text-[var(--text-muted)]">{{ cache.directory }}</p>
+      </div>
+      <div>
+        <p class="text-[11px] text-[var(--text-faint)]">Размер кэша</p>
+        <p class="text-sm text-[var(--text-muted)]">{{ cache.bytes }} байт</p>
+      </div>
+    </div>
+    <button type="button" id="clear-cache" class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3.5 py-2 text-sm text-[var(--text-muted)] hover:text-[var(--fail)] hover:border-[var(--fail)]/40 transition-colors">
+      <svg style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#i-trash-cache"/></svg>
+      Очистить кэш
+    </button>
+    <p id="cache-status" hidden class="mt-2 text-sm text-[var(--ok)]"></p>
+  </section>
+
+  <section class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 shadow-sm">
+    <h2 class="text-sm font-semibold mb-4">Рендеринг</h2>
+    <div class="grid sm:grid-cols-2 gap-4">
+      <div>
+        <p class="text-[11px] text-[var(--text-faint)]">CSS-шаблон</p>
+        <p class="text-sm text-[var(--text-muted)]">{{ core.output.css_template }}</p>
+      </div>
+      <div>
+        <p class="text-[11px] text-[var(--text-faint)]">Размер страницы PDF</p>
+        <p class="text-sm text-[var(--text-muted)]">A4</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 shadow-sm">
+    <h2 class="text-sm font-semibold mb-4">Значения по умолчанию</h2>
+    <form id="settings-form" class="flex flex-col gap-4">
+      <label class="field flex flex-col gap-1.5 text-sm">
+        <span class="text-[var(--text-muted)]">Папка вывода по умолчанию</span>
+        <div class="flex gap-2">
+          <button type="button" id="browse-settings-output" class="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3.5 py-2.5 text-sm text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors">
+            <svg style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#i-folder"/></svg>
+            Обзор…
+          </button>
+          <input name="output_directory" id="settings-output-path" value="{{ settings.output_directory or './output' }}"
+            class="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent transition">
+        </div>
+      </label>
+      <p id="settings-folder-error" hidden class="text-sm text-[var(--fail)]"></p>
+      <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <label class="field flex flex-col gap-1.5 text-sm">
+          <span class="text-[var(--text-muted)]">Браузер</span>
+          {% set browser_labels = {'auto': 'Авто', 'always': 'Всегда', 'never': 'Никогда'} %}
+          <select name="browser" class="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent transition">
+            {% for value in ['auto', 'always', 'never'] %}
+            <option value="{{ value }}" {% if settings.browser == value %}selected{% endif %}>{{ browser_labels[value] }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="field flex flex-col gap-1.5 text-sm">
+          <span class="text-[var(--text-muted)]">OCR</span>
+          {% set tri_labels = {'auto': 'Авто', 'on': 'Вкл', 'off': 'Выкл'} %}
+          <select name="ocr" class="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent transition">
+            {% for value in ['auto', 'on', 'off'] %}
+            <option value="{{ value }}" {% if settings.ocr == value %}selected{% endif %}>{{ tri_labels[value] }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="field flex flex-col gap-1.5 text-sm">
+          <span class="text-[var(--text-muted)]">ИИ для диаграмм</span>
+          <select name="vision" class="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent transition">
+            {% for value in ['auto', 'on', 'off'] %}
+            <option value="{{ value }}" {% if settings.vision == value %}selected{% endif %}>{{ tri_labels[value] }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="field flex flex-col gap-1.5 text-sm">
+          <span class="text-[var(--text-muted)]">Язык</span>
+          <input name="language" value="{{ settings.language or 'auto' }}"
+            class="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent transition">
+        </label>
+      </div>
+      <label class="field flex flex-col gap-1.5 text-sm max-w-sm">
+        <span class="text-[var(--text-muted)]">Файл сессии браузера</span>
+        <input name="storage_state" value="{{ settings.storage_state or '' }}"
+          class="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent transition">
+      </label>
+      <div class="flex items-center gap-3">
+        <button class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[var(--accent)] to-[var(--cyan)] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_4px_20px_-4px_var(--accent-glow)] hover:brightness-110 active:brightness-95 transition" type="submit">
+          Сохранить
+        </button>
+        <p id="settings-status" hidden class="text-sm text-[var(--ok)]">
+          <span class="inline-flex items-center gap-1.5">
+            <svg style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#i-check"/></svg>
+            Сохранено
+          </span>
+        </p>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

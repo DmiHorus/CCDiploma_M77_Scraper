@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head><title>Sign in</title></head>
+<body>
+  <nav><a href="/login">Login</a></nav>
+  <main>
+    <h1>Sign in to your account</h1>
+    <p>Enter your email address and password below to access your lessons and course materials.</p>
+    <form action="/cms/system/login" method="post">
+      <input type="hidden" name="csrf_token" value="tok-123">
+      <label>Email <input type="email" name="email"></label>
+      <label>Password <input type="password" name="password"></label>
+      <button type="submit">Log in</button>
+    </form>
+    <p>Forgot your password? Use the recovery link sent to your registered email address.</p>
+  </main>
+</body>
+</html>
