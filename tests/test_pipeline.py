@@ -43,7 +43,7 @@ async def test_pipeline_writes_canonical_outputs(tmp_path: Path, monkeypatch: py
                 kwargs["transport"] = httpx.MockTransport(handler)
                 super().__init__(*args, **kwargs)
 
-    monkeypatch.setattr("ai_web_scraper.pipeline.httpx.AsyncClient", FakeClient)
+    monkeypatch.setattr("httpx.AsyncClient", FakeClient)
 
     config = AppConfig()
     config.extraction.primary = "dom"
@@ -51,7 +51,7 @@ async def test_pipeline_writes_canonical_outputs(tmp_path: Path, monkeypatch: py
     config.ocr.enabled = "off"
     config.vision.enabled = "off"
     config.cache.directory = str(tmp_path / "cache")
-    config.output.css_template = str(Path("templates/default.css").resolve())
+    config.output.css_template = str(Path("src/ai_web_scraper/templates/default.css").resolve())
     output = tmp_path / "output"
     results = await scrape_urls(
         ["https://example.com/lesson-1", "https://example.com/images"],
@@ -105,7 +105,7 @@ def _html_pipeline_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, hits:
             kwargs["transport"] = httpx.MockTransport(handler)
             super().__init__(*args, **kwargs)
 
-    monkeypatch.setattr("ai_web_scraper.pipeline.httpx.AsyncClient", FakeClient)
+    monkeypatch.setattr("httpx.AsyncClient", FakeClient)
     config = AppConfig()
     config.extraction.primary = "dom"
     config.fetch.browser = "never"
@@ -113,7 +113,7 @@ def _html_pipeline_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, hits:
     config.vision.enabled = "off"
     config.cache.directory = str(tmp_path / "cache")
     config.cache.enabled = False
-    config.output.css_template = str(Path("templates/default.css").resolve())
+    config.output.css_template = str(Path("src/ai_web_scraper/templates/default.css").resolve())
     return config, tmp_path / "output"
 
 
@@ -164,14 +164,14 @@ async def test_single_url_keeps_unprefixed_folder(tmp_path: Path, monkeypatch: p
             kwargs["transport"] = httpx.MockTransport(handler)
             super().__init__(*args, **kwargs)
 
-    monkeypatch.setattr("ai_web_scraper.pipeline.httpx.AsyncClient", FakeClient)
+    monkeypatch.setattr("httpx.AsyncClient", FakeClient)
     config = AppConfig()
     config.extraction.primary = "dom"
     config.fetch.browser = "never"
     config.ocr.enabled = "off"
     config.vision.enabled = "off"
     config.cache.directory = str(tmp_path / "cache")
-    config.output.css_template = str(Path("templates/default.css").resolve())
+    config.output.css_template = str(Path("src/ai_web_scraper/templates/default.css").resolve())
     output = tmp_path / "output"
     results = await scrape_urls(
         ["https://example.com/lesson-1"],
@@ -200,7 +200,7 @@ async def test_login_wall_is_not_saved_as_lesson_pdf(tmp_path: Path, monkeypatch
             kwargs["transport"] = httpx.MockTransport(handler)
             super().__init__(*args, **kwargs)
 
-    monkeypatch.setattr("ai_web_scraper.pipeline.httpx.AsyncClient", FakeClient)
+    monkeypatch.setattr("httpx.AsyncClient", FakeClient)
     config = AppConfig()
     config.extraction.primary = "dom"
     config.fetch.browser = "never"

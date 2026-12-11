@@ -48,7 +48,7 @@ class PageFetcher:
         if self.cache:
             cached = self.cache.get_page(url, extra=cache_extra)
             if cached and not is_login_wall(url, cached.get("final_url")):
-                stage("FETCH", f"cache hit for {url}")
+                stage("FETCH", f"cache hit for {url}", url=url)
                 method = cached.get("method") or "httpx"
                 if method not in {"httpx", "playwright", "cache"}:
                     method = "httpx"
@@ -91,7 +91,7 @@ class PageFetcher:
             http_result = await fetch_http(url, self.config, client=self.client)
         except AcquisitionError as exc:
             http_error = exc
-            stage_warning("FETCH", f"httpx failed for {url}: {exc}")
+            stage_warning("FETCH", f"httpx failed for {url}: {exc}", url=url)
 
         if http_result is not None:
             login_wall = is_login_wall(url, http_result.final_url)

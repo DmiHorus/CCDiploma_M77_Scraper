@@ -5,6 +5,13 @@ from pathlib import Path
 from ai_web_scraper.application.dto import JobOptions, JobStatus
 from ai_web_scraper.application.jobs import JobStore
 from ai_web_scraper.application.service import ApplicationService, stages_for_options
+from ai_web_scraper.log import EventKind, StageInfo
+
+PAGE_DONE = StageInfo(EventKind.PAGE_DONE)
+
+
+def media(done: int, total: int) -> StageInfo:
+    return StageInfo(EventKind.MEDIA_COUNT, done, total)
 from ai_web_scraper.config import AppConfig
 from ai_web_scraper.exceptions import ScraperError
 from tests.conftest import FIXTURES
@@ -133,27 +140,27 @@ def test_whole_project_progress_does_not_reset_on_later_pages(tmp_path: Path) ->
         )
         stages = stages_for_options(job.options)
         assert "PDF" not in stages
-        service._on_stage(job.id, "FETCH", "info", "https://example.com/a")
+        service._on_stage(job.id, "FETCH", "info", "Загрузка", StageInfo(url="https://example.com/a"))
         first = service.require_job(job.id).progress
-        service._on_stage(job.id, "DONE", "info", "page-a")
+        service._on_stage(job.id, "DONE", "info", "page-a", PAGE_DONE)
         after_first = service.require_job(job.id).progress
-        service._on_stage(job.id, "FETCH", "info", "https://example.com/b")
+        service._on_stage(job.id, "FETCH", "info", "Загрузка", StageInfo(url="https://example.com/b"))
         second_fetch = service.require_job(job.id).progress
         assert first < after_first
         assert after_first == 50
         assert second_fetch >= after_first
-        service._on_stage(job.id, "DONE", "info", "page-b")
+        service._on_stage(job.id, "DONE", "info", "page-b", PAGE_DONE)
         assert service.require_job(job.id).progress >= 99 or service.require_job(job.id).progress == 99
         job_media = service.create_job(
             ["https://example.com/only"],
             str(tmp_path / "out2"),
             options=JobOptions(project_name="Media Progress", save_pdf=False, ocr="off", vision="off"),
         )
-        service._on_stage(job_media.id, "MEDIA", "info", "0/10 images")
+        service._on_stage(job_media.id, "MEDIA", "info", "0/10 images", media(0, 10))
         start = service.require_job(job_media.id).progress
-        service._on_stage(job_media.id, "MEDIA", "info", "5/10 images")
+        service._on_stage(job_media.id, "MEDIA", "info", "5/10 images", media(5, 10))
         mid = service.require_job(job_media.id).progress
-        service._on_stage(job_media.id, "MEDIA", "info", "10/10 images")
+        service._on_stage(job_media.id, "MEDIA", "info", "10/10 images", media(10, 10))
         end = service.require_job(job_media.id).progress
         assert start < mid < end
         job_url = service.create_job(
@@ -161,14 +168,16 @@ def test_whole_project_progress_does_not_reset_on_later_pages(tmp_path: Path) ->
             str(tmp_path / "out3"),
             options=JobOptions(project_name="Keep Lesson URL", save_pdf=False, ocr="off", vision="off"),
         )
-        service._on_stage(job_url.id, "FETCH", "info", "https://example.com/lesson")
+        service._on_stage(
+            job_url.id, "FETCH", "info", "Загрузка", StageInfo(url="https://example.com/lesson")
+        )
         service._on_stage(
             job_url.id,
             "MEDIA",
             "warning",
             "failed to download https://storage.example.com/image-1: таймаут загрузки изображения (12 с)",
         )
-        service._on_stage(job_url.id, "MEDIA", "info", "2/28 images")
+        service._on_stage(job_url.id, "MEDIA", "info", "2/28 images", media(2, 28))
         kept = service.require_job(job_url.id)
         assert kept.current_url == "https://example.com/lesson"
         assert kept.extra.get("media_progress") == "2/28"
@@ -185,11 +194,19 @@ def test_whole_project_progress_does_not_reset_on_later_pages(tmp_path: Path) ->
             "Модель не найдена локально. Начинается загрузка весов — это может занять много времени.",
         )
         before = service.require_job(job_vision.id).progress
-        service._on_stage(job_vision.id, "VISION", "info", "Загрузка модели: 40% (2.0 ГБ / 5.0 ГБ)")
+        service._on_stage(
+            job_vision.id,
+            "VISION",
+            "info",
+            "Загрузка модели: 40% (2.0 ГБ / 5.0 ГБ)",
+            StageInfo(EventKind.VISION_DOWNLOAD, 2, 5),
+        )
         mid_job = service.require_job(job_vision.id)
         mid = mid_job.progress
         assert "40%" in (mid_job.extra.get("vision_status") or "")
-        service._on_stage(job_vision.id, "VISION", "info", "Анализ схем 1/2")
+        service._on_stage(
+            job_vision.id, "VISION", "info", "Анализ схем 1/2", StageInfo(EventKind.VISION_ANALYZE, 1, 2)
+        )
         after = service.require_job(job_vision.id).progress
         seen = service.require_job(job_vision.id)
         assert before < mid < after
@@ -247,7 +264,7 @@ def test_one_page_error_does_not_emit_job_failed(tmp_path: Path) -> None:
             str(tmp_path / "out"),
             options=JobOptions(project_name="Keep Going"),
         )
-        service._on_stage(job.id, "DONE", "error", "Страница 1/2: Playwright timeout")
+        service._on_stage(job.id, "DONE", "error", "Страница 1/2: Playwright timeout", PAGE_DONE)
         stored = service.require_job(job.id)
         assert stored.errors
         assert stored.status != JobStatus.FAILED
@@ -304,14 +321,14 @@ def test_scrape_cli_uses_real_core_without_vision(tmp_path: Path, monkeypatch) -
             kwargs["transport"] = httpx.MockTransport(handler)
             super().__init__(*args, **kwargs)
 
-    monkeypatch.setattr("ai_web_scraper.pipeline.httpx.AsyncClient", FakeClient)
+    monkeypatch.setattr("httpx.AsyncClient", FakeClient)
 
     config = AppConfig()
     config.fetch.browser = "never"
     config.ocr.enabled = "off"
     config.vision.enabled = "off"
     config.cache.directory = str(tmp_path / "cache")
-    config.output.css_template = str(Path("templates/default.css").resolve())
+    config.output.css_template = str(Path("src/ai_web_scraper/templates/default.css").resolve())
     service = ApplicationService(config, store=JobStore(tmp_path / "cache" / "jobs.sqlite"))
     try:
         results = service.scrape_cli(["https://example.com/lesson-1"], tmp_path / "out", language="en")

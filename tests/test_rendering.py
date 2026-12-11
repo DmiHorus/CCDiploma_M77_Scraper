@@ -45,7 +45,7 @@ def test_pdf_generated_from_markdown(tmp_path: Path) -> None:
         markdown_path.read_text(encoding="utf-8"),
         pdf_path,
         base_url=pdf_dir,
-        css_path=Path("templates/default.css"),
+        css_path=Path("src/ai_web_scraper/templates/default.css"),
     )
     assert rendered is not None
     assert pdf_path.is_file()
@@ -71,7 +71,7 @@ def test_pdf_embeds_local_image_from_subdirectory(tmp_path: Path, caplog) -> Non
             markdown,
             dest / "document.pdf",
             base_url=dest,
-            css_path=Path("templates/default.css"),
+            css_path=Path("src/ai_web_scraper/templates/default.css"),
         )
     assert rendered is not None
     assert "No such file" not in caplog.text
@@ -94,7 +94,7 @@ def test_pdf_resolves_markdown_folder_relative_assets(tmp_path: Path, caplog) ->
             markdown,
             dest / "PDF" / "intro.pdf",
             base_url=dest,
-            css_path=Path("templates/default.css"),
+            css_path=Path("src/ai_web_scraper/templates/default.css"),
         )
     assert rendered is not None
     assert "No such file" not in caplog.text

@@ -80,12 +80,17 @@ class VisionConfig(BaseModel):
     )
 
 
+def default_css_template() -> str:
+    """Bundled PDF stylesheet, resolved independently of the working directory."""
+    return str(Path(__file__).parent / "templates" / "default.css")
+
+
 class OutputConfig(BaseModel):
     markdown: bool = True
     pdf: bool = True
     save_metadata: bool = True
     save_source_html: bool = True
-    css_template: str = "templates/default.css"
+    css_template: str = Field(default_factory=default_css_template)
     directory: str = Field(default_factory=default_downloads_dir)
 
 

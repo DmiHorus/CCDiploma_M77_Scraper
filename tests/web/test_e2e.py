@@ -47,7 +47,7 @@ def mocked_http(monkeypatch: pytest.MonkeyPatch) -> None:
             kwargs["transport"] = httpx.MockTransport(handler)
             super().__init__(*args, **kwargs)
 
-    monkeypatch.setattr("ai_web_scraper.pipeline.httpx.AsyncClient", FakeClient)
+    monkeypatch.setattr("httpx.AsyncClient", FakeClient)
 
 
 def test_e2e_local_fixture_through_ui(tmp_path: Path, mocked_http: None) -> None:
@@ -56,7 +56,7 @@ def test_e2e_local_fixture_through_ui(tmp_path: Path, mocked_http: None) -> None
     config.ocr.enabled = "off"
     config.vision.enabled = "off"
     config.cache.directory = str(tmp_path / "cache")
-    config.output.css_template = str(Path("templates/default.css").resolve())
+    config.output.css_template = str(Path("src/ai_web_scraper/templates/default.css").resolve())
     service = ApplicationService(
         config,
         store=JobStore(tmp_path / "cache" / "jobs.sqlite"),

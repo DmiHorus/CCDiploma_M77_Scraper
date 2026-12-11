@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 import httpx
 
 from ai_web_scraper.cache import FileCache
-from ai_web_scraper.log import stage, stage_warning
+from ai_web_scraper.log import EventKind, stage, stage_warning
 from ai_web_scraper.media.dedup import ContentDeduper, sha256_bytes
 from ai_web_scraper.media.normalizer import is_svg, normalize_to_png
 from ai_web_scraper.media.svg import extract_svg_text
@@ -49,7 +49,7 @@ class MediaPipeline:
     async def materialize(self, assets: list[MediaAsset], assets_dir: Path, *, slug: str) -> list[MediaAsset]:
         assets_dir.mkdir(parents=True, exist_ok=True)
         total = len(assets)
-        stage("MEDIA", f"0/{total} images")
+        stage("MEDIA", f"0/{total} images", kind=EventKind.MEDIA_COUNT, done=0, total=total)
         if total == 0:
             return []
         output: list[MediaAsset | None] = [None] * total
@@ -66,7 +66,7 @@ class MediaPipeline:
                 if was_duplicate:
                     duplicates += 1
                 completed += 1
-                stage("MEDIA", f"{completed}/{total} images")
+                stage("MEDIA", f"{completed}/{total} images", kind=EventKind.MEDIA_COUNT, done=completed, total=total)
 
         await asyncio.gather(*(run(i, asset) for i, asset in enumerate(assets)))
         if duplicates:

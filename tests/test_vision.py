@@ -263,7 +263,7 @@ def test_vision_announces_cached_weights_before_analyze(
     monkeypatch.setattr("ai_web_scraper.media.vision.vision_weights_ready", lambda config: True)
     messages: list[str] = []
 
-    def capture(stage, level, message):
+    def capture(stage, level, message, info):
         messages.append(message)
 
     from ai_web_scraper.log import progress_hook

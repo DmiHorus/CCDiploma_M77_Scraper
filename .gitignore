@@ -22,3 +22,6 @@ output/
 
 # Список уроков курса — локально
 urls.txt
+
+# Локальный конфиг (шаблон — config.example.yaml)
+config.yaml

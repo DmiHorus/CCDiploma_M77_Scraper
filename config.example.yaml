@@ -38,7 +38,6 @@ output:
   pdf: true
   save_metadata: true
   save_source_html: true
-  css_template: templates/default.css
 
 cache:
   enabled: true

@@ -77,6 +77,11 @@ pre {
     break-inside: avoid;
 }
 
+.course-lesson {
+    break-before: page;
+    page-break-before: always;
+}
+
 .math-block,
 .katex-display {
     display: block;

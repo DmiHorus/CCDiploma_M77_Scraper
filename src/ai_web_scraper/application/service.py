@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import re
 import threading
 import uuid
 from collections.abc import Awaitable, Callable
@@ -26,68 +25,57 @@ from ai_web_scraper.document.outputs import completed_slugs_by_url
 from ai_web_scraper.application.site_env import load_site_credentials, save_site_credentials
 from ai_web_scraper.config import AppConfig
 from ai_web_scraper.exceptions import ScraperError
-from ai_web_scraper.log import progress_hook
+from ai_web_scraper.log import NO_INFO, EventKind, Stage, StageInfo, progress_hook
 from ai_web_scraper.pipeline import scrape_urls
 from ai_web_scraper.slugs import slugify
 
-STAGES = ("FETCH", "EXTRACT", "MEDIA", "OCR", "VISION", "BUILD", "PDF", "DONE")
+STAGES = tuple(item for item in Stage if item is not Stage.AUTH)
 
 
 def stages_for_options(options: JobOptions | None) -> tuple[str, ...]:
     """Pipeline stages that actually run for this job's settings."""
     options = options or JobOptions()
-    stages = ["FETCH", "EXTRACT", "MEDIA"]
+    stages = [Stage.FETCH, Stage.EXTRACT, Stage.MEDIA]
     if options.ocr != "off":
-        stages.append("OCR")
+        stages.append(Stage.OCR)
     if options.vision != "off":
-        stages.append("VISION")
-    stages.append("BUILD")
+        stages.append(Stage.VISION)
+    stages.append(Stage.BUILD)
     if options.save_pdf:
-        stages.append("PDF")
-    stages.append("DONE")
+        stages.append(Stage.PDF)
+    stages.append(Stage.DONE)
     return tuple(stages)
 
 
-def _intra_stage_fraction(stage: str, message: str) -> float | None:
-    text = message or ""
-    if stage == "MEDIA":
-        match = re.search(r"(\d+)\s*/\s*(\d+)", text)
-        if not match:
-            return 0.0 if "images found" in text else None
-        done, total = int(match.group(1)), int(match.group(2))
-        if total <= 0:
-            return 1.0
-        return min(1.0, max(0.0, done / total))
-    if stage != "VISION":
+def _ratio(info: StageInfo) -> float | None:
+    if info.done is None or not info.total or info.total <= 0:
         return None
-    lowered = text.lower()
-    if "диаграмм" in lowered and "нет" in lowered:
+    return info.done / info.total
+
+
+def _intra_stage_fraction(stage: str, info: StageInfo) -> float | None:
+    """Progress inside the current stage (0..1), from the event's typed fields."""
+    kind = info.kind
+    if stage == Stage.MEDIA:
+        if kind is not EventKind.MEDIA_COUNT:
+            return None
+        if not info.total or info.total <= 0:
+            return 1.0
+        return min(1.0, max(0.0, (info.done or 0) / info.total))
+    if stage != Stage.VISION:
+        return None
+    if kind is EventKind.VISION_SKIPPED:
         return 1.0
-    if "кэш" in lowered and "не нужна" in lowered:
-        return 1.0
-    ratio = re.search(r"(\d+)\s*/\s*(\d+)", text)
-    pct = re.search(r"(\d+)\s*%", text)
-    if "загрузк" in lowered or "скачива" in lowered:
-        if pct:
-            return min(0.45, 0.05 + 0.40 * int(pct.group(1)) / 100.0)
-        if ratio and int(ratio.group(2)) > 0:
-            return min(0.45, 0.05 + 0.40 * int(ratio.group(1)) / int(ratio.group(2)))
-        return 0.08
-    if "уже на диске" in lowered:
+    if kind is EventKind.VISION_DOWNLOAD:
+        ratio = _ratio(info)
+        return 0.08 if ratio is None else min(0.45, 0.05 + 0.40 * ratio)
+    if kind is EventKind.VISION_ON_DISK:
         return 0.5
-    if ratio and int(ratio.group(2)) > 0:
-        done, total = int(ratio.group(1)), int(ratio.group(2))
-        return min(1.0, 0.55 + 0.45 * done / total)
+    if kind is EventKind.VISION_ANALYZE:
+        ratio = _ratio(info)
+        if ratio is not None:
+            return min(1.0, 0.55 + 0.45 * ratio)
     return 0.2
-
-
-def _is_page_done_message(message: str) -> bool:
-    text = (message or "").strip()
-    if not text or text == "Job cancelled":
-        return False
-    if "URL(s) failed" in text:
-        return False
-    return True
 
 
 _HTTP_SCHEMES = {"http", "https"}
@@ -768,7 +756,9 @@ class ApplicationService:
         job.extra["pages_completed"] = 0
         self.store.save(job)
         self._emit(job, "job_started", message="Job started")
-        token = progress_hook.set(lambda stage, level, message: self._on_stage(job_id, stage, level, message))
+        token = progress_hook.set(
+            lambda stage, level, message, info: self._on_stage(job_id, stage, level, message, info)
+        )
         try:
             config = self.apply_options(job.options)
             dest = Path(job.output_path)
@@ -819,7 +809,9 @@ class ApplicationService:
             self.events.close(job_id)
             self._preset_credentials.pop(job_id, None)
 
-    def _on_stage(self, job_id: str, stage: str, level: str, message: str) -> None:
+    def _on_stage(
+        self, job_id: str, stage: str, level: str, message: str, info: StageInfo = NO_INFO
+    ) -> None:
         job = self.store.get(job_id)
         if job is None:
             return
@@ -836,20 +828,17 @@ class ApplicationService:
             event_type = "warning"
         else:
             event_type = "stage_progress"
-        job.progress = _project_progress(job, stage, message)
-        if stage == "FETCH":
-            match = re.search(r"https?://\S+", message)
-            if match:
-                job.current_url = match.group(0).rstrip(".,;")
+        job.progress = _project_progress(job, stage, info)
+        if info.url:
+            job.current_url = info.url
         job.extra["activity"] = message
-        media_match = re.search(r"(\d+)\s*/\s*(\d+)\s+images", message or "")
-        if stage == "MEDIA" and media_match:
-            job.extra["media_progress"] = f"{media_match.group(1)}/{media_match.group(2)}"
-        elif stage != "MEDIA":
+        if stage == Stage.MEDIA and info.kind is EventKind.MEDIA_COUNT:
+            job.extra["media_progress"] = f"{info.done}/{info.total}"
+        elif stage != Stage.MEDIA:
             job.extra.pop("media_progress", None)
-        if stage == "VISION":
+        if stage == Stage.VISION:
             job.extra["vision_status"] = message
-        elif stage != "VISION":
+        else:
             job.extra.pop("vision_status", None)
         self.store.save(job)
         self._emit(job, event_type, stage=stage, message=message, level=level)
@@ -876,24 +865,24 @@ class ApplicationService:
         self.events.publish(event)
 
 
-def _project_progress(job: Job, stage: str, message: str) -> float:
+def _project_progress(job: Job, stage: str, info: StageInfo) -> float:
     """Percent of the whole job (all pages × enabled stages), never going backwards."""
     stages = stages_for_options(job.options)
     total_pages = max(len(job.urls), 1)
     completed = int(job.extra.get("pages_completed") or 0)
-    if stage == "DONE" and _is_page_done_message(message):
+    if stage == Stage.DONE and info.kind is EventKind.PAGE_DONE:
         completed += 1
         job.extra["pages_completed"] = completed
         fraction = 1.0
     elif stage in stages:
         idx = stages.index(stage)
         fraction = (idx + 1) / len(stages)
-        intra = _intra_stage_fraction(stage, message)
+        intra = _intra_stage_fraction(stage, info)
         if intra is not None:
             fraction = (idx + intra) / len(stages)
     else:
         fraction = 0.0
-    if stage == "DONE":
+    if stage == Stage.DONE:
         value = 100.0 * completed / total_pages
     else:
         value = 100.0 * (completed + fraction) / total_pages

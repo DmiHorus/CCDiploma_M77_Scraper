@@ -9,7 +9,7 @@ from typing import Protocol
 
 from ai_web_scraper.cache import FileCache
 from ai_web_scraper.config import VisionConfig
-from ai_web_scraper.log import stage, stage_warning
+from ai_web_scraper.log import EventKind, stage, stage_warning
 from ai_web_scraper.models import (
     CodeBlock,
     ContentBlock,
@@ -327,9 +327,12 @@ def _download_hf_weights(repo_id: str) -> None:
                 stage(
                     "VISION",
                     f"Загрузка модели: {pct}% ({_format_bytes(self.n)} / {_format_bytes(self.total)})",
+                    kind=EventKind.VISION_DOWNLOAD,
+                    done=self.n,
+                    total=self.total,
                 )
             else:
-                stage("VISION", f"Загрузка модели: {_format_bytes(self.n)}")
+                stage("VISION", f"Загрузка модели: {_format_bytes(self.n)}", kind=EventKind.VISION_DOWNLOAD)
 
     kwargs: dict = {"repo_id": repo_id}
     try:
@@ -353,19 +356,24 @@ def _ensure_vision_weights(config: VisionConfig) -> None:
     model_path = _resolve_model_path(config)
     if model_path and str(model_path).lower().endswith(".gguf"):
         if Path(model_path).is_file():
-            stage("VISION", "Модель GGUF уже на диске — сеть не нужна.")
+            stage("VISION", "Модель GGUF уже на диске — сеть не нужна.", kind=EventKind.VISION_ON_DISK)
         return
     if vision_weights_ready(config):
-        stage("VISION", "Модель уже на диске — загружаю в память, ожидание сети не требуется.")
+        stage(
+            "VISION",
+            "Модель уже на диске — загружаю в память, ожидание сети не требуется.",
+            kind=EventKind.VISION_ON_DISK,
+        )
         return
     repo = _hf_repo_id(config)
     stage(
         "VISION",
         f"Модель {display_model_name(config.model)} не найдена локально. "
         "Начинается загрузка весов — это может занять много времени.",
+        kind=EventKind.VISION_DOWNLOAD,
     )
     _download_hf_weights(repo)
-    stage("VISION", "Загрузка весов завершена, загружаю модель в память.")
+    stage("VISION", "Загрузка весов завершена, загружаю модель в память.", kind=EventKind.VISION_DOWNLOAD)
 
 
 def apply_vision(
@@ -392,7 +400,7 @@ def apply_vision(
         pending.append((asset, local))
 
     if not pending:
-        stage("VISION", "Диаграмм для анализа нет — модель не загружается.")
+        stage("VISION", "Диаграмм для анализа нет — модель не загружается.", kind=EventKind.VISION_SKIPPED)
         return 0, warnings
 
     stage("VISION", f"Найдено изображений для ИИ: {len(pending)}.")
@@ -415,7 +423,11 @@ def apply_vision(
         remaining.append((asset, local))
 
     if not remaining:
-        stage("VISION", f"{processed} схем из кэша — загрузка модели не нужна.")
+        stage(
+            "VISION",
+            f"{processed} схем из кэша — загрузка модели не нужна.",
+            kind=EventKind.VISION_SKIPPED,
+        )
         return processed, warnings
 
     active = engine if engine is not None else load_engine(config)
@@ -438,7 +450,7 @@ def apply_vision(
     model_key = getattr(active, "model_name", config.model)
     total = len(remaining)
     for index, (asset, local) in enumerate(remaining, start=1):
-        stage("VISION", f"Анализ схем {index}/{total}")
+        stage("VISION", f"Анализ схем {index}/{total}", kind=EventKind.VISION_ANALYZE, done=index, total=total)
         prompt = build_prompt(document, asset)
         try:
             raw = active.analyze(local, prompt)
