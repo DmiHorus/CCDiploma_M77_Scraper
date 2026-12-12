@@ -19,6 +19,15 @@ PACKAGE_DIR = Path(__file__).resolve().parent
 _JSON_ESCAPES = {ord("<"): "\\u003c", ord(">"): "\\u003e", ord("&"): "\\u0026"}
 
 
+class _RevalidatedStaticFiles(StaticFiles):
+    """Makes the browser check for a newer script or style before using its copy."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 def _tojson_filter(value: object) -> Markup:
     return Markup(json.dumps(value).translate(_JSON_ESCAPES))
 
@@ -95,7 +104,7 @@ def create_app(
     app.state.templates.env.globals["stage_label"] = _stage_label
     app.include_router(api_router)
     app.include_router(pages_router)
-    app.mount("/static", StaticFiles(directory=str(PACKAGE_DIR / "static")), name="static")
+    app.mount("/static", _RevalidatedStaticFiles(directory=str(PACKAGE_DIR / "static")), name="static")
 
     @app.middleware("http")
     async def capture_http_errors(request, call_next):

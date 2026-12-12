@@ -1,15 +1,33 @@
 import { playDoneChime, rememberCompletedJob } from "./notify.js";
 import { $, $$, pluralizeRu, reportError, showError } from "./util.js";
 
+// Collapsible blocks of the progress card: [panel, its scrolling content].
+const PANELS = [
+  ["[data-page-list]", "ol"],
+  ["[data-tech-log]", "pre"],
+];
+
 export function initJob() {
   const jobPage = $("[data-job-page]");
   if (jobPage) {
     const jobId = jobPage.dataset.jobId;
     const root = $("#progress-root");
-    const source = new EventSource(`/api/jobs/${jobId}/events`);
+    // A finished job has nothing left to watch: no event stream, no clock, no polling.
+    const isLive = () => $("[data-job-live]", root)?.dataset.jobLive === "1";
+    const source = isLive() ? new EventSource(`/api/jobs/${jobId}/events`) : null;
     let lastEventAt = Date.now();
     let lastActivity = "";
-    let stopped = false;
+    let stopped = !source;
+    const stopWatching = () => {
+      stopped = true;
+      source?.close();
+    };
+    const finishCompleted = () => {
+      stopWatching();
+      rememberCompletedJob(jobId);
+      playDoneChime();
+      window.location.reload();
+    };
     const formatElapsed = (startedAt) => {
       const start = Date.parse(startedAt);
       if (!Number.isFinite(start)) return "—";
@@ -55,21 +73,35 @@ export function initJob() {
       if (isEditingCredentials()) return;
       const html = await fetch(`/jobs/${jobId}/partials/progress`).then((r) => r.text());
       if (isEditingCredentials()) return;
-      // Re-rendering must not undo what the user did to the page list.
-      const listBefore = $("[data-page-list]", root);
-      const userToggled = listBefore?.dataset.userToggled === "1";
-      const wasOpen = listBefore?.open;
-      const scrollTop = $("ol", listBefore || document.createElement("div"))?.scrollTop || 0;
+      // Re-rendering must not undo what the user did to the collapsible panels.
+      const saved = PANELS.map(([selector, scroller]) => {
+        const panel = $(selector, root);
+        return {
+          userToggled: panel?.dataset.userToggled === "1",
+          open: panel?.open,
+          scrollTop: (panel && $(scroller, panel)?.scrollTop) || 0,
+        };
+      });
       root.innerHTML = html;
-      const listAfter = $("[data-page-list]", root);
-      if (listAfter) {
-        if (userToggled) {
-          listAfter.dataset.userToggled = "1";
-          listAfter.open = Boolean(wasOpen);
+      // The poll can learn that the job ended before (or instead of) the event.
+      if (!stopped && !isLive()) {
+        if ($(".badge-completed, .badge-completed_with_warnings", root)) {
+          finishCompleted();
+          return;
         }
-        const rows = $("ol", listAfter);
-        if (rows) rows.scrollTop = scrollTop;
+        stopWatching();
       }
+      PANELS.forEach(([selector, scroller], index) => {
+        const panel = $(selector, root);
+        if (!panel) return;
+        const { userToggled, open, scrollTop } = saved[index];
+        if (userToggled) {
+          panel.dataset.userToggled = "1";
+          panel.open = Boolean(open);
+        }
+        const content = $(scroller, panel);
+        if (content) content.scrollTop = scrollTop;
+      });
       const activity = $("[data-job-activity]", root)?.textContent || "";
       if (fromEvent || activity !== lastActivity) {
         lastEventAt = Date.now();
@@ -80,42 +112,34 @@ export function initJob() {
     root.addEventListener(
       "toggle",
       (event) => {
-        if (event.target?.matches?.("[data-page-list]")) event.target.dataset.userToggled = "1";
+        if (PANELS.some(([selector]) => event.target?.matches?.(selector))) event.target.dataset.userToggled = "1";
       },
       true,
     );
-    source.addEventListener("job_completed", () => {
-      stopped = true;
-      source.close();
-      rememberCompletedJob(jobId);
-      playDoneChime();
-      window.location.reload();
-    });
-    source.addEventListener("job_failed", () => {
-      stopped = true;
-      source.close();
-      refresh(true);
-    });
-    source.addEventListener("job_cancelled", () => {
-      stopped = true;
-      source.close();
-      refresh(true);
-    });
-    source.onmessage = () => refresh(true);
-    source.addEventListener("stage_progress", () => refresh(true));
-    source.addEventListener("warning", () => refresh(true));
-    source.addEventListener("credentials_required", () => refresh(true));
-    const liveTimer = window.setInterval(() => {
-      if (stopped) {
-        window.clearInterval(liveTimer);
-        return;
+    if (source) {
+      source.addEventListener("job_completed", finishCompleted);
+      for (const type of ["job_failed", "job_cancelled"]) {
+        source.addEventListener(type, () => {
+          stopWatching();
+          refresh(true);
+        });
       }
-      tickLive();
-      // SSE drives updates; poll only as a fallback when the stream is down
-      // or has been silent for a while.
-      const streamHealthy = source.readyState === EventSource.OPEN;
-      if (!streamHealthy || Date.now() - lastEventAt > 5000) refresh(false);
-    }, 1000);
+      source.onmessage = () => refresh(true);
+      source.addEventListener("stage_progress", () => refresh(true));
+      source.addEventListener("warning", () => refresh(true));
+      source.addEventListener("credentials_required", () => refresh(true));
+      const liveTimer = window.setInterval(() => {
+        if (stopped) {
+          window.clearInterval(liveTimer);
+          return;
+        }
+        tickLive();
+        // SSE drives updates; poll only as a fallback when the stream is down
+        // or has been silent for a while.
+        const streamHealthy = source.readyState === EventSource.OPEN;
+        if (!streamHealthy || Date.now() - lastEventAt > 5000) refresh(false);
+      }, 1000);
+    }
     $("#cancel-form")?.addEventListener("submit", async (event) => {
       event.preventDefault();
       await fetch(`/api/jobs/${jobId}/cancel`, { method: "POST" });

@@ -1,11 +1,12 @@
 {% set stage_list = stages|default(['FETCH','EXTRACT','MEDIA','OCR','VISION','BUILD','PDF','DONE']) %}
 {% set stage_count = stage_list|length %}
 {% set is_active = job.status.value in ['PENDING','RUNNING'] %}
+{% set is_live = job.status.value in ['PENDING','RUNNING','AWAITING_CREDENTIALS'] %}
 {% set media = job.extra.media_progress or '' %}
 {% set raw_activity = job.extra.vision_status or job.extra.activity or '' %}
 {% set media_dup = media and raw_activity and ('image' in raw_activity.lower() or media in raw_activity) %}
 {% set activity = '' if media_dup else raw_activity %}
-<div aria-live="polite" class="flex flex-col gap-6">
+<div aria-live="polite" class="flex flex-col gap-6" data-job-live="{{ '1' if is_live else '0' }}">
 
   <div class="job-progress-card rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 shadow-sm min-w-0">
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -15,7 +16,7 @@
       </span>
       <div class="flex items-center gap-3 shrink-0">
         <span class="text-sm font-semibold tabular-nums tracking-tight text-[var(--text)]" data-job-progress>{{ job.progress|int }}%</span>
-        <span class="inline-flex items-center gap-1.5 text-xs text-[var(--text-faint)]" data-job-elapsed{% if job.started_at %} data-started-at="{{ job.started_at.isoformat() }}"{% endif %}>
+        <span class="inline-flex items-center gap-1.5 text-xs text-[var(--text-faint)]" data-job-elapsed{% if is_live and job.started_at %} data-started-at="{{ job.started_at.isoformat() }}"{% endif %}>
           <svg style="width:13px;height:13px" viewBox="0 0 24 24"><use href="#i-clock"/></svg>
           <span data-elapsed-text>{{ elapsed|default("—") }}</span>
         </span>
@@ -44,7 +45,7 @@
       <ol class="job-progress-stages">
         {% for stage in stage_list %}
         {% set done = job_done or loop.index0 < current_index %}
-        {% set current = job.current_stage == stage %}
+        {% set current = job.current_stage == stage and not job_done %}
         <li class="job-progress-stage">
           <span class="job-progress-dot grid place-items-center rounded-full border text-[10px] font-semibold transition-colors
             {% if current %}border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-strong)] animate-pulseglow
@@ -184,7 +185,7 @@
   </div>
   {% endif %}
 
-  <details class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
+  <details class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden" data-tech-log>
     <summary class="cursor-pointer list-none px-5 py-3.5 text-sm text-[var(--text-muted)] hover:text-[var(--text)] transition-colors flex items-center gap-1.5">
       <svg style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#i-chevron"/></svg>
       Показать технический журнал

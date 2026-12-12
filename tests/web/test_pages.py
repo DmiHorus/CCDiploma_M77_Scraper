@@ -231,3 +231,12 @@ def test_core_modules_do_not_import_fastapi() -> None:
         if "fastapi" in text or "uvicorn" in text:
             offenders.append(str(path))
     assert offenders == []
+
+
+def test_static_files_are_revalidated_by_the_browser(tmp_path: Path) -> None:
+    # Without this an updated script can stay stale in the browser cache.
+    service = make_service(tmp_path, fake_scrape)
+    client = TestClient(create_app(config=service.config, service=service))
+    for path in ("/static/js/main.js", "/static/js/job.js", "/static/css/app.css"):
+        assert client.get(path).headers["cache-control"] == "no-cache"
+    service.shutdown()

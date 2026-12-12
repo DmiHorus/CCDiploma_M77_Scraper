@@ -11,6 +11,7 @@ import re
 import socket
 import threading
 import time
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -335,6 +336,57 @@ def test_page_list_stays_collapsed_after_live_refresh(ui, live, tmp_path) -> Non
         live.service.runner.emit(job, "stage_progress", message=f"tick {tick}")
         page.wait_for_timeout(600)
     expect(page.locator("[data-page-list]")).not_to_have_attribute("open", "")
+    ui.assert_clean()
+
+
+def test_finished_job_shows_final_duration_and_goes_quiet(ui, live, tmp_path) -> None:
+    job = _seed_job(live, tmp_path, "Finished Clock", JobStatus.COMPLETED)
+    job.started_at = datetime.now(UTC) - timedelta(hours=14)
+    job.finished_at = job.started_at + timedelta(seconds=102)
+    live.service.store.save(job)
+    page = ui.page
+    background: list[str] = []
+    page.on(
+        "request",
+        lambda r: background.append(r.url) if re.search(r"/events$|/partials/", r.url) else None,
+    )
+    page.goto(f"{live.url}/jobs/{job.id}?progress=1", wait_until="load")
+    page.wait_for_timeout(2500)
+    expect(page.locator("[data-elapsed-text]")).to_have_text("1 минута 42 секунды")
+    assert background == []
+    ui.assert_clean()
+
+
+def test_finished_job_marks_every_stage_done(ui, live, tmp_path) -> None:
+    job = _seed_job(live, tmp_path, "Finished Stages", JobStatus.COMPLETED)
+    job.current_stage = "DONE"
+    live.service.store.save(job)
+    page = ui.page
+    page.goto(f"{live.url}/jobs/{job.id}?progress=1", wait_until="load")
+    dots = page.locator(".job-progress-dot")
+    expect(dots.first).to_be_visible()
+    expect(page.locator(".job-progress-dot.animate-pulseglow")).to_have_count(0)
+    expect(dots.locator("use[href='#i-check']")).to_have_count(dots.count())
+    ui.assert_clean()
+
+
+def test_technical_log_stays_open_after_live_refresh(ui, live, tmp_path) -> None:
+    job = _seed_job(live, tmp_path, "Open Log", JobStatus.RUNNING)
+    job.log = ["[FETCH] started"]
+    live.service.store.save(job)
+    page = ui.page
+    page.goto(f"{live.url}/jobs/{job.id}?progress=1", wait_until="networkidle")
+    details = page.locator("[data-tech-log]")
+    page.click("[data-tech-log] summary")
+    expect(details).to_have_attribute("open", "")
+    for tick in range(3):
+        live.service.runner.emit(job, "stage_progress", message=f"tick {tick}")
+        page.wait_for_timeout(600)
+    expect(details).to_have_attribute("open", "")
+    page.click("[data-tech-log] summary")  # closing it is remembered too
+    live.service.runner.emit(job, "stage_progress", message="after close")
+    page.wait_for_timeout(600)
+    expect(details).not_to_have_attribute("open", "")
     ui.assert_clean()
 
 
